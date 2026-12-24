@@ -6,7 +6,7 @@
   "scripts": {
     "build": "node build.mjs",
     "package:firefox": "npm run build && npx --yes web-ext build --source-dir dist/firefox --artifacts-dir release --overwrite-dest --filename canvas-done-better-{version}.zip",
-    "package:source": "node -e \"const v=require('./package.json').version;require('child_process').execFileSync('git',['archive','-o','release/source-'+v+'.zip','HEAD','src','build.mjs','canvas.config.json','package.json','package-lock.json','tsconfig.json','README.md'])\"",
+    "package:source": "node -e \"const v=require('./package.json').version;require('child_process').execFileSync('git',['-c','core.autocrlf=false','archive','-o','release/source-'+v+'.zip','HEAD','src','build.mjs','canvas.config.json','package.json','package-lock.json','tsconfig.json','README.md'])\"",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e:chromium": "node e2e/run.mjs chromium",
