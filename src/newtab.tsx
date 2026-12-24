@@ -1,7 +1,9 @@
 import { createRoot } from 'react-dom/client';
+import { showSavedTheme } from './app/theme';
 import { App } from './app/workspace';
 import './newtab.css';
 
+showSavedTheme();
 const main = document.querySelector('main')!;
 createRoot(main).render(<App />);
 

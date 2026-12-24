@@ -27,6 +27,8 @@ export interface WidgetOption {
   /** A function when the choices depend on saved data, such as the list of courses. */
   choices: Choice[] | ((data: WorkspaceData) => Choice[]);
   default: string;
+  /** The widget shows its own control for this, so it is left out of the widget's menu. */
+  inWidget?: boolean;
 }
 
 export interface WidgetProps {
@@ -34,12 +36,15 @@ export interface WidgetProps {
   /** Has a valid value for every option of the widget. */
   settings: Record<string, string>;
   actions: Actions;
+  onSetting(key: string, value: string): void;
 }
 
 export interface WidgetType {
   type: string;
   name: string;
-  /** In grid cells. The grid is 12 columns wide. */
+  /** One line for the list of widgets to add. */
+  description: string;
+  /** In columns and rows. The grid has 12 columns in a wide window. */
   size: { w: number; h: number; minW: number; minH: number; maxW: number; maxH: number };
   options: WidgetOption[];
   View: ComponentType<WidgetProps>;

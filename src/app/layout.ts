@@ -1,62 +1,94 @@
 import { moveElement, verticalCompactor } from 'react-grid-layout/core';
-import type { Layout, PlacedWidget } from '../personal-store';
+import type { Box, Layout, PlacedWidget } from '../personal-store';
 import type { Choice, WidgetOption, WidgetType, WorkspaceData } from '../widgets/types';
 
-export const COLS = 12;
 export const MAIN = 'main';
+/** Pixels. A widget is a whole number of rows tall, with a gap between widgets. */
+export const ROW = 192;
+export const GAP = 20;
 
-type Box = Pick<PlacedWidget, 'x' | 'y' | 'w' | 'h'>;
-export type Position = Box & { i: string };
+/** How many columns fit. The layout is saved for 12. Fewer columns start from it and can be arranged on their own. */
+export type Cols = 12 | 6 | 1;
+export const colsFor = (width: number): Cols => (width < 480 ? 1 : width < 960 ? 6 : 12);
+
+/** A widget's place and limits, in the form the grid library uses. */
+export interface Position extends Box {
+  i: string;
+  minW: number;
+  minH: number;
+  maxW: number;
+  maxH: number;
+}
 
 export const defaultLayout = (): Layout => ({
   id: MAIN,
+  grid: 2,
   widgets: [
-    { id: 'todo', type: 'todo', x: 0, y: 0, w: 5, h: 13, settings: {} },
-    { id: 'assignments', type: 'assignments', x: 5, y: 0, w: 4, h: 13, settings: {} },
-    { id: 'courses', type: 'courses', x: 9, y: 0, w: 3, h: 13, settings: {} },
-    { id: 'calendar', type: 'calendar', x: 0, y: 13, w: 7, h: 14, settings: {} },
-    { id: 'notes', type: 'notes', x: 7, y: 13, w: 5, h: 14, settings: {} },
-    { id: 'grades', type: 'grades', x: 0, y: 27, w: 6, h: 12, settings: {} },
+    { id: 'calendar', type: 'calendar', x: 0, y: 0, w: 8, h: 2, settings: {} },
+    { id: 'notes', type: 'notes', x: 8, y: 0, w: 4, h: 2, settings: {} },
+    { id: 'todo', type: 'todo', x: 0, y: 2, w: 6, h: 2, settings: {} },
+    { id: 'assignments', type: 'assignments', x: 6, y: 2, w: 6, h: 2, settings: {} },
+    { id: 'courses', type: 'courses', x: 0, y: 4, w: 8, h: 2, settings: {} },
+    { id: 'grades', type: 'grades', x: 8, y: 4, w: 4, h: 2, settings: {} },
   ],
 });
+
+/** Rows were 44 pixels apart before `grid` was saved. */
+const fromSmallRows = (n: number) => (n * 44) / (ROW + GAP);
 
 /**
  * Makes a saved layout safe to show. Malformed widgets are dropped and sizes are limited. A widget of an unknown type
  * is kept, because a newer version of the extension may have saved it.
  */
 export function cleanLayout(saved: unknown, types: WidgetType[]): Layout {
-  const list = (saved as Partial<Layout> | undefined)?.widgets;
+  const { widgets: list, grid, narrow } = (saved ?? {}) as Partial<Layout>;
   if (!Array.isArray(list)) return defaultLayout();
   const seen = new Set<string>();
   const widgets: PlacedWidget[] = [];
   for (const item of list as unknown[]) {
-    const { id, type, x, y, w, h, settings } = (item ?? {}) as Partial<PlacedWidget>;
-    if (typeof id !== 'string' || typeof type !== 'string' || seen.has(id)) continue;
-    if (![x, y, w, h].every(Number.isFinite)) continue;
+    const { id, type, settings, ...box } = (item ?? {}) as PlacedWidget;
+    if (typeof id !== 'string' || typeof type !== 'string' || seen.has(id) || !isBox(box)) continue;
     seen.add(id);
-    const size = types.find((t) => t.type === type)?.size;
-    const width = clamp(w!, size?.minW ?? 1, size?.maxW ?? COLS);
-    widgets.push({
-      id, type,
-      x: clamp(x!, 0, COLS - width),
-      y: clamp(y!, 0, 10_000),
-      w: width,
-      h: clamp(h!, size?.minH ?? 1, size?.maxH ?? 100),
-      settings: typeof settings === 'object' && settings !== null ? settings : {},
-    });
+    const { x, w } = box;
+    const [y, h] = grid === 2 ? [box.y, box.h] : [fromSmallRows(box.y), fromSmallRows(box.h)];
+    const limits = limitsOf(types.find((t) => t.type === type), 12);
+    widgets.push({ id, type, ...fit({ x, y, w, h }, limits, 12), settings: typeof settings === 'object' && settings !== null ? settings : {} });
   }
-  return { id: MAIN, widgets };
+  const layout: Layout = { id: MAIN, grid: 2, widgets };
+  for (const cols of [6, 1] as const) {
+    const boxes = Object.entries(narrow?.[cols] ?? {}).filter(([id, box]) => seen.has(id) && isBox(box));
+    if (boxes.length > 0) layout.narrow = { ...layout.narrow, [cols]: Object.fromEntries(boxes) };
+  }
+  // Limits and older layouts can leave widgets on top of each other.
+  return withArrangement(layout, 12, arrange(layout, 12, types));
+}
+
+/** Where every widget goes at this number of columns. Widgets never overlap and leave no gaps above them. */
+export function arrange(layout: Layout, cols: Cols, types: WidgetType[]): Position[] {
+  const limits = (w: PlacedWidget) => limitsOf(types.find((t) => t.type === w.type), cols);
+  if (cols === 12) return settle(layout.widgets.map((w) => ({ i: w.id, ...fit(w, limits(w), cols), ...limits(w) })), cols);
+  const own = layout.narrow?.[cols] ?? {};
+  const placed: Position[] = [];
+  const inOrder = [...layout.widgets].sort((a, b) => a.y - b.y || a.x - b.x);
+  for (const w of inOrder) if (own[w.id]) placed.push({ i: w.id, ...fit(own[w.id]!, limits(w), cols), ...limits(w) });
+  for (const w of inOrder) {
+    if (own[w.id]) continue;
+    const { w: width, h } = fit(w, limits(w), cols);
+    placed.push({ i: w.id, ...firstFree(placed, width, h, cols), ...limits(w) });
+  }
+  return settle(placed, cols);
+}
+
+/** Saves the places shown at this number of columns, leaving the other arrangements alone. */
+export function withArrangement(layout: Layout, cols: Cols, positions: readonly (Box & { i: string })[]): Layout {
+  const boxes = Object.fromEntries(positions.map(({ i, x, y, w, h }) => [i, { x, y, w, h }]));
+  if (cols !== 12) return { ...layout, narrow: { ...layout.narrow, [cols]: boxes } };
+  return { ...layout, widgets: layout.widgets.map((w) => ({ ...w, ...boxes[w.id] })) };
 }
 
 /** Adds the widget at its default size in the first place it fits. */
 export function addWidget(layout: Layout, { type, size }: WidgetType, id: string): Layout {
-  const { w, h } = size;
-  const free = (box: Box) => !layout.widgets.some((other) => overlaps(box, other));
-  for (let y = 0; ; y++) {
-    for (let x = 0; x <= COLS - w; x++) {
-      if (free({ x, y, w, h })) return { ...layout, widgets: [...layout.widgets, { id, type, x, y, w, h, settings: {} }] };
-    }
-  }
+  return { ...layout, widgets: [...layout.widgets, { id, type, ...firstFree(layout.widgets, size.w, size.h, 12), settings: {} }] };
 }
 
 export const removeWidget = (layout: Layout, id: string): Layout => ({
@@ -64,43 +96,22 @@ export const removeWidget = (layout: Layout, id: string): Layout => ({
   widgets: layout.widgets.filter((w) => w.id !== id),
 });
 
-/** Takes over the positions the grid reports after a move or resize. */
-export function applyGrid(layout: Layout, positions: readonly Position[]): Layout {
-  const byId = new Map(positions.map((p) => [p.i, p]));
-  return {
-    ...layout,
-    widgets: layout.widgets.map((widget) => {
-      const p = byId.get(widget.id);
-      return p ? { ...widget, x: p.x, y: p.y, w: p.w, h: p.h } : widget;
-    }),
-  };
-}
-
-/** Moves or resizes a widget by one step, for keyboard use. Other widgets make room as they do when dragging. */
-export function nudge(layout: Layout, id: string, by: Partial<Box>, type: WidgetType | undefined): Layout {
-  const start = layout.widgets.find((w) => w.id === id);
-  if (!start) return layout;
-  const toItems = () => layout.widgets.map(({ id: i, x, y, w, h }) => ({ i, x, y, w, h }));
-  const settle = (items: Position[]) => applyGrid(layout, verticalCompactor.compact(items, COLS));
-  const before = settle(toItems());
-
+/** Moves or resizes a widget by one step, without dragging. Other widgets make room as they do when dragging. */
+export function nudge(positions: Position[], id: string, by: Partial<Box>, cols: Cols): Position[] {
+  const before = settle(positions, cols);
+  const from = before.find((p) => p.i === id);
+  if (!from) return before;
   if (by.w || by.h) {
-    const { minW = 1, maxW = COLS, minH = 1, maxH = 100 } = type?.size ?? {};
-    return settle(toItems().map((item) => (item.i !== id ? item : {
-      ...item,
-      w: clamp(item.w + (by.w ?? 0), minW, Math.min(maxW, COLS - item.x)),
-      h: clamp(item.h + (by.h ?? 0), minH, maxH),
-    })));
+    return settle(before.map((p) => (p.i !== id ? p : { ...p, ...fit({ ...p, w: p.w + (by.w ?? 0), h: p.h + (by.h ?? 0) }, p, cols) })), cols);
   }
   // One row up or down often changes nothing, because widgets close the gap again. Go on until something moves.
-  const from = before.widgets.find((w) => w.id === id)!;
   const reach = by.y ? 100 : 1;
   for (let step = 1; step <= reach; step++) {
-    const x = clamp(from.x + (by.x ?? 0), 0, COLS - from.w);
+    const x = clamp(from.x + (by.x ?? 0), 0, cols - from.w);
     const y = Math.max(0, from.y + (by.y ?? 0) * step);
-    const items = before.widgets.map(({ id: i, x: ix, y: iy, w, h }) => ({ i, x: ix, y: iy, w, h }));
-    const next = settle(moveElement(items, items.find((i) => i.i === id)!, x, y, true, false, 'vertical', COLS));
-    const moved = next.widgets.find((w) => w.id === id)!;
+    const items = before.map((p) => ({ ...p }));
+    const next = settle(moveElement(items, items.find((p) => p.i === id)!, x, y, true, false, 'vertical', cols) as Position[], cols);
+    const moved = next.find((p) => p.i === id)!;
     if (moved.x !== from.x || moved.y !== from.y) return next;
   }
   return before;
@@ -122,5 +133,32 @@ export function settingsFor(widget: PlacedWidget, type: WidgetType, data: Worksp
   }));
 }
 
+type Limits = Pick<Position, 'minW' | 'minH' | 'maxW' | 'maxH'>;
+
+function limitsOf(type: WidgetType | undefined, cols: Cols): Limits {
+  const { minW, minH, maxW, maxH } = type?.size ?? { minW: 1, minH: 1, maxW: 12, maxH: 4 };
+  return { minW: Math.min(minW, cols), minH, maxW: Math.min(maxW, cols), maxH };
+}
+
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(n)));
+
+/** Keeps a box within its limits and the grid. One that would stick out on the right moves left. */
+function fit({ x, y, w, h }: Box, { minW, minH, maxW, maxH }: Limits, cols: number): Box {
+  const width = clamp(w, minW, maxW);
+  return { x: clamp(x, 0, cols - width), y: clamp(y, 0, 10_000), w: width, h: clamp(h, minH, maxH) };
+}
+
+const isBox = (v: unknown): v is Box =>
+  typeof v === 'object' && v !== null && ['x', 'y', 'w', 'h'].every((k) => Number.isFinite((v as Record<string, unknown>)[k]));
+
+const settle = (positions: Position[], cols: number) => verticalCompactor.compact(positions, cols) as Position[];
+
 const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+function firstFree(taken: readonly Box[], w: number, h: number, cols: number): Box {
+  for (let y = 0; ; y++) {
+    for (let x = 0; x <= cols - w; x++) {
+      if (!taken.some((other) => overlaps({ x, y, w, h }, other))) return { x, y, w, h };
+    }
+  }
+}

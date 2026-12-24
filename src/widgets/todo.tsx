@@ -42,11 +42,11 @@ function AddTask({ actions }: { actions: Actions }) {
     setPriority('none');
   };
   return (
-    <form className="row" onSubmit={add}>
+    <form className="row add" onSubmit={add}>
       <input className="grow" aria-label="New task" placeholder="Add a task" value={title} onChange={(e) => setTitle(e.target.value)} />
       <input type="date" aria-label="New task due date" value={day} onChange={(e) => setDay(e.target.value)} />
       <PrioritySelect label="New task priority" value={priority} onChange={setPriority} />
-      <button type="submit">Add</button>
+      <button type="submit" className="primary">Add</button>
     </form>
   );
 }
@@ -77,7 +77,7 @@ interface RowProps {
 function Row({ item, actions, editing, onEdit }: RowProps) {
   const priority = PRIORITIES.find((p) => p.value === item.priority);
   const detail = [
-    item.overdue && 'Overdue', item.dueText, item.priority !== 'none' && `${priority?.label} priority`,
+    item.dueText, item.priority !== 'none' && `${priority?.label} priority`,
     ...(item.kind === 'canvas' ? [item.course, item.status] : []),
   ].filter(Boolean).join(' · ');
   const setSubtask = (id: string, change: Partial<Subtask> | null) => saveOwn(actions, item, {
@@ -89,9 +89,11 @@ function Row({ item, actions, editing, onEdit }: RowProps) {
         <input type="checkbox" aria-label={`Done: ${item.title}`} checked={item.ticked} onChange={(e) => saveOwn(actions, item, { done: e.target.checked })} />
         <span className="grow">
           {item.kind === 'canvas' ? <a href={item.url}>{item.title}</a> : item.title}
-          {detail && <span className="detail">{detail}</span>}
+          {(item.overdue || detail) && (
+            <span className="detail">{item.overdue && <span className="badge">Overdue</span>}{detail}</span>
+          )}
         </span>
-        <button type="button" aria-label={`${editing ? 'Close' : 'Edit'} ${item.title}`} aria-expanded={editing} onClick={() => onEdit(!editing)}>
+        <button type="button" className="quiet" aria-label={`${editing ? 'Close' : 'Edit'} ${item.title}`} aria-expanded={editing} onClick={() => onEdit(!editing)}>
           {editing ? 'Close' : 'Edit'}
         </button>
       </div>
@@ -154,7 +156,8 @@ function Edit({ item, actions, onClose }: { item: TodoItem; actions: Actions; on
 export const todo: WidgetType = {
   type: 'todo',
   name: 'To-do',
-  size: { w: 5, h: 12, minW: 3, minH: 4, maxW: 12, maxH: 30 },
+  description: 'Your own tasks and Canvas assignments in one list.',
+  size: { w: 6, h: 2, minW: 4, minH: 1, maxW: 12, maxH: 4 },
   options: [
     {
       key: 'source', label: 'Show', default: 'all',

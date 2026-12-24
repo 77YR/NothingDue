@@ -1,16 +1,17 @@
+import { courseStyle } from '../colors';
 import { relativeDay } from '../dates';
 import { buildView } from '../view';
 import type { WidgetProps, WidgetType } from './types';
 
-function Courses({ data }: WidgetProps) {
+function Courses({ data, settings }: WidgetProps) {
   const courses = data.canvas ? buildView(data.canvas, data.now).courses : [];
   if (courses.length === 0) return <p className="detail">No courses read yet.</p>;
   return (
     <>
-      <ul>
+      <ul className={settings.view === 'cards' ? 'cards' : undefined}>
         {courses.map((c) => (
-          <li key={c.id}>
-            {c.courseUrl ? <a href={c.courseUrl}>{c.name}</a> : c.name}
+          <li key={c.id} style={courseStyle(data.canvas, c.id)}>
+            <strong className="course">{c.courseUrl ? <a href={c.courseUrl}>{c.name}</a> : c.name}</strong>
             {c.next && (
               <span className="detail">Next: <a href={c.next.url}>{c.next.title}</a>, {relativeDay(c.next.dueAt!, data.now)}</span>
             )}
@@ -31,7 +32,10 @@ function Courses({ data }: WidgetProps) {
 export const courses: WidgetType = {
   type: 'courses',
   name: 'Courses',
-  size: { w: 3, h: 12, minW: 2, minH: 3, maxW: 12, maxH: 30 },
-  options: [],
+  description: 'Your courses, their next deadline and links.',
+  size: { w: 8, h: 2, minW: 3, minH: 1, maxW: 12, maxH: 4 },
+  options: [
+    { key: 'view', label: 'Show as', default: 'cards', choices: [{ value: 'cards', label: 'Cards' }, { value: 'list', label: 'List' }] },
+  ],
   View: Courses,
 };

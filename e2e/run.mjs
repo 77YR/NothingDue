@@ -155,8 +155,8 @@ try {
     await canvas.goto(`${BASE}/courses/101/grades`);
     await shows(tab, 'Quiz <b>1</b>');
     const text = await tab.text();
-    assert.match(text, /Past due, not submitted \(1\)\s+Lab/);
-    assert.match(text, /Upcoming \(1\)\s+Essay/);
+    assert.match(text, /Past due, not submitted \(1\)[^()]*Lab/);
+    assert.match(text, /Upcoming \(1\)[^()]*Essay/);
     assert.match(text, /Graded, late/);
     assert.match(text, /8\.5 \/ 10 · 85%/);
     assert.ok(!text.includes('private note'));
@@ -220,9 +220,8 @@ try {
   await step('removes a widget', async () => {
     tab = await openList();
     await shows(tab, 'Courses');
-    await tab.click('#edit');
+    await tab.click('[aria-label="Courses options"]');
     await tab.click('[aria-label="Remove Courses"]');
-    await tab.click('#edit');
     await gone(tab, 'Not open yet');
   });
   let arranged;
@@ -230,7 +229,7 @@ try {
     const { page } = tab;
     const boxes = () => page.$$eval('.react-grid-item:not(.react-grid-placeholder)', (all) => all.map((e) => {
       const { x, y, width, height } = e.getBoundingClientRect();
-      return { type: e.querySelector('[data-widget]').dataset.widget, x, y, width, height };
+      return { type: e.querySelector('[data-widget]').dataset.widget, x, y: y + scrollY, width, height };
     }));
     const settled = async () => {
       for (let last = ''; ;) {
@@ -241,6 +240,8 @@ try {
       }
     };
     const drag = async (selector, dx, dy) => {
+      await page.$eval(selector, (e) => e.scrollIntoView({ block: 'center' }));
+      await settled();
       const { x, y, width, height } = await (await page.$(selector)).boundingBox();
       const from = [x + width / 2, y + height / 2];
       await page.mouse.move(...from);
@@ -253,20 +254,17 @@ try {
       a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y));
     const COURSES = '.react-grid-item:has([data-widget=courses])';
     if (process.env.SCREENSHOT) await page.screenshot({ path: process.env.SCREENSHOT, fullPage: true });
-    await step('widgets stay put outside layout editing', async () => {
-      const before = await settled();
-      assert.deepEqual(await drag('[data-widget=assignments] .widget-bar', 300, 0), before);
-    });
     await step('adds, resizes and moves widgets without overlap', async () => {
-      await page.click('#edit');
-      await page.evaluate(() => [...document.querySelectorAll('header button')].find((b) => b.textContent === 'Add Courses').click());
+      await page.click('#add');
+      await page.click('[aria-label="Add Courses"]');
+      await page.keyboard.press('Escape');
       const added = await settled();
       assert.equal(added.length, 6);
       const courses = (list) => list.find((b) => b.type === 'courses');
-      const resized = await drag(`${COURSES} .react-resizable-handle`, -110, -150);
+      const resized = await drag(`${COURSES} > .react-resizable-handle-se`, -110, -150);
       assert.ok(courses(resized).width < courses(added).width && courses(resized).height < courses(added).height, 'did not resize');
-      const moved = await drag(`${COURSES} .widget-bar h2`, -800, 0);
-      assert.ok(courses(moved).x < courses(resized).x, 'did not move');
+      const moved = await drag(`${COURSES} .widget-bar h2`, 200, 0);
+      assert.ok(courses(moved).x > courses(resized).x, 'did not move');
       for (const list of [added, resized, moved]) assert.ok(apart(list), `overlap: ${JSON.stringify(list)}`);
     });
     await step('moves and resizes with the keyboard', async () => {
@@ -283,18 +281,9 @@ try {
     });
     await step('configures a widget', async () => {
       await shows(tab, 'No longer listed in Canvas');
-      await page.select('[data-widget=assignments] label:last-child select', 'open');
+      await page.evaluate(() => [...document.querySelectorAll('[data-widget=assignments] .segments button')].find((b) => b.textContent === 'Pending').click());
       await gone(tab, 'No longer listed in Canvas');
-      await page.click('#edit');
       arranged = await settled();
-    });
-    await step('narrow window stacks widgets and keeps the saved layout', async () => {
-      await page.setViewport({ width: 500, height: 900 });
-      await page.waitForSelector('.stack');
-      assert.equal(await page.$$eval('.stack .widget', (all) => new Set(all.map((e) => e.getBoundingClientRect().x)).size), 1);
-      await page.setViewport({ width: 1280, height: 900 });
-      await page.waitForSelector('.react-grid-item');
-      assert.deepEqual(await settled(), arranged);
     });
   }
   await browser.close();
@@ -306,10 +295,13 @@ try {
     if (firefox) return gone(tab, 'Not open yet');
     await tab.page.waitForSelector('.react-grid-item');
     await new Promise((r) => setTimeout(r, 400));
-    assert.deepEqual(await tab.page.$$eval('.react-grid-item', (all) => all.map((e) => {
+    const now = await tab.page.$$eval('.react-grid-item', (all) => all.map((e) => {
       const { x, y, width, height } = e.getBoundingClientRect();
-      return { type: e.querySelector('[data-widget]').dataset.widget, x, y, width, height };
-    })), arranged);
+      return { type: e.querySelector('[data-widget]').dataset.widget, x, y: y + scrollY, width, height };
+    }));
+    // After a restart the widgets are listed in reading order.
+    const byType = (list) => list.toSorted((a, b) => a.type.localeCompare(b.type));
+    assert.deepEqual(byType(now), byType(arranged));
     await gone(tab, 'No longer listed in Canvas');
   });
   await step('restart keeps the tick, task and note', async () => {
@@ -319,6 +311,7 @@ try {
     assert.equal(await tab.page.$eval('[data-widget=notes] textarea', (e) => e.value), 'Room 2.410');
   });
   await step('clear removes the Canvas data and leaves personal data', async () => {
+    await tab.click('#settings');
     await tab.click('#clear');
     await tab.click('#clear');
     await shows(tab, 'Nothing read yet');

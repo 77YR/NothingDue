@@ -1,0 +1,204 @@
+// Moves and resizes widgets with a real mouse. Puppeteer cannot look into extension pages in Firefox, so this serves the
+// built New Tab page from a local address with sample data. Needs `npm run build` first.
+// Usage: node e2e/layout.mjs chromium|firefox     SCREENSHOTS=folder saves pictures.
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import http from 'node:http';
+import { tmpdir } from 'node:os';
+import { extname, join } from 'node:path';
+import { build } from 'esbuild';
+import puppeteer from 'puppeteer-core';
+
+const firefox = process.argv[2] === 'firefox';
+const executablePath = process.env.BROWSER_PATH
+  ?? (firefox ? 'C:/Program Files/Zen Browser/zen.exe' : 'C:/Program Files/Google/Chrome/Application/chrome.exe');
+const PORT = firefox ? 8161 : 8162;
+const TYPES = { '.css': 'text/css', '.js': 'text/javascript', '.html': 'text/html', '.woff2': 'font/woff2' };
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const sample = (await build({
+  stdin: { contents: SAMPLE(), resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'iife', globalName: 'sample',
+})).outputFiles[0].text;
+
+const server = http.createServer((req, res) => {
+  const file = req.url === '/' ? 'newtab.html' : req.url.slice(1);
+  if (file === 'sample') return res.writeHead(200, { 'content-type': 'text/html' }).end('<!doctype html>');
+  try {
+    let body = readFileSync(join('dist/firefox', file));
+    if (file === 'newtab.html') {
+      body = body.toString().replace('<script', '<script>window.chrome = { permissions: { contains: async () => true } }</script><script');
+    }
+    res.writeHead(200, { 'content-type': TYPES[extname(file)] }).end(body);
+  } catch {
+    res.writeHead(404).end();
+  }
+});
+await new Promise((r) => server.listen(PORT, r));
+
+const browser = await puppeteer.launch({
+  browser: firefox ? 'firefox' : 'chrome', headless: true, executablePath, userDataDir: mkdtempSync(join(tmpdir(), 'layout-')),
+  ...(firefox ? { args: ['--no-remote'] } : {}),
+});
+let failed = false;
+try {
+  console.log(await browser.version());
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const shot = async (name) => {
+    if (process.env.SCREENSHOTS) await page.screenshot({ path: join(process.env.SCREENSHOTS, `${firefox ? 'zen' : 'chrome'}-${name}.png`) });
+  };
+  const step = async (name, run) => { await run(); console.log(`✓ ${name}`); };
+  const item = (type) => `.react-grid-item:has([data-widget=${type}])`;
+  const edge = (type, side) => `${item(type)} > .react-resizable-handle-${side}`;
+  const boxes = () => page.$$eval('.react-grid-item:not(.react-grid-placeholder)', (all) => Object.fromEntries(all.map((e) => {
+    const { x, y, width, height } = e.getBoundingClientRect();
+    return [e.querySelector('[data-widget]').dataset.widget, [x, y + scrollY, width, height].map(Math.round)];
+  })));
+  const settled = async () => {
+    for (let last = ''; ;) {
+      const now = JSON.stringify(await boxes());
+      if (now === last) return JSON.parse(now);
+      last = now;
+      await pause(250);
+    }
+  };
+  const drag = async (selector, dx, dy, picture) => {
+    await page.$eval(selector, (e) => e.scrollIntoView({ block: 'center' }));
+    const { x, y, width, height } = await (await page.$(selector)).boundingBox();
+    const from = [x + width / 2, y + height / 2];
+    await page.mouse.move(...from);
+    await page.mouse.down();
+    await page.mouse.move(from[0] + dx, from[1] + dy, { steps: 10 });
+    if (picture) { await pause(250); await shot(picture); }
+    await page.mouse.up();
+    const after = await settled();
+    const list = Object.values(after);
+    assert.ok(list.every((a, i) => list.slice(i + 1).every((b) =>
+      a[0] + a[2] <= b[0] || b[0] + b[2] <= a[0] || a[1] + a[3] <= b[1] || b[1] + b[3] <= a[1])), `overlap: ${JSON.stringify(after)}`);
+    return after;
+  };
+  const width = (w) => page.setViewport({ width: w, height: 900 });
+
+  await width(1280);
+  await page.goto(`http://localhost:${PORT}/sample`);
+  await page.evaluate(`${sample}; sample.save()`);
+  await page.goto(`http://localhost:${PORT}/`);
+  await page.waitForSelector('.react-grid-item');
+  let before = await settled();
+  await shot('workspace');
+
+  await step('resize corners can be seen without hovering', async () => {
+    const look = await page.$eval(edge('notes', 'se'), (e) => ({
+      opacity: getComputedStyle(e).opacity, mark: getComputedStyle(e, '::after').backgroundImage, size: e.getBoundingClientRect().width,
+    }));
+    assert.equal(look.opacity, '1');
+    assert.match(look.mark, /gradient/);
+    assert.ok(look.size >= 24, `only ${look.size}px`);
+  });
+  await step('resizes by the right edge, bottom edge and corner', async () => {
+    let after = await drag(edge('calendar', 'e'), -210, 0, 'resizing');
+    assert.ok(after.calendar[2] < before.calendar[2], 'right edge did nothing');
+    before = after;
+    after = await drag(edge('calendar', 's'), 0, 212);
+    assert.ok(after.calendar[3] > before.calendar[3], 'bottom edge did nothing');
+    before = after;
+    after = await drag(edge('calendar', 'se'), 110, -212);
+    assert.ok(after.calendar[2] > before.calendar[2] && after.calendar[3] < before.calendar[3], 'corner did nothing');
+    before = after;
+  });
+  await step('moves by the title bar', async () => {
+    const after = await drag('[data-widget=notes] .widget-bar h2', -800, 0, 'moving');
+    assert.ok(after.notes[0] < before.notes[0], 'did not move');
+    before = after;
+  });
+  await step('dragging inside a widget moves nothing', async () => {
+    assert.deepEqual(await drag('[data-widget=notes] textarea', 300, 0), before);
+  });
+  await step('resizes from the widget menu', async () => {
+    await page.click('[aria-label="Notes options"]');
+    await pause(200);
+    await shot('menu');
+    await page.click(`${item('notes')} [aria-label="Increase width"]`);
+    const after = await settled();
+    assert.ok(after.notes[2] > before.notes[2], 'did not get wider');
+    assert.ok(await page.$eval(`${item('notes')} .panel`, (e) => e.matches(':popover-open')), 'the menu closed');
+    await page.keyboard.press('Escape');
+    before = after;
+  });
+  await step('a narrow window has its own arrangement', async () => {
+    await width(760);
+    const narrow = await settled();
+    await shot('narrow');
+    const after = await drag(edge('courses', 'se'), -260, 0);
+    assert.ok(after.courses[2] < narrow.courses[2], 'cannot resize in a narrow window');
+    await width(1280);
+    assert.deepEqual(await settled(), before);
+    await width(760);
+    assert.deepEqual(await settled(), after);
+  });
+  await step('one column in a very narrow window, and height can change', async () => {
+    await width(420);
+    const phone = await settled();
+    assert.equal(new Set(Object.values(phone).map((b) => b[0])).size, 1);
+    const after = await drag(edge('courses', 's'), 0, 212);
+    assert.ok(after.courses[3] > phone.courses[3], 'cannot resize in one column');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the page scrolls sideways');
+    await shot('phone');
+    await width(1280);
+  });
+  await step('the arrangement is still there after a reload', async () => {
+    await page.reload();
+    await page.waitForSelector('.react-grid-item');
+    assert.deepEqual(await settled(), before);
+  });
+  if (process.env.SCREENSHOTS) {
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.click('#add');
+    await pause(300);
+    await shot('add');
+    await page.keyboard.press('Escape');
+    for (const theme of ['sage-light', 'sage-dark', 'pine', 'mocha', 'midnight']) {
+      await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+      await pause(200);
+      await shot(theme);
+    }
+  }
+  assert.deepEqual(errors, []);
+} catch (error) {
+  failed = true;
+  console.error(error);
+} finally {
+  await browser.close();
+  server.close();
+}
+process.exit(failed ? 1 : 0);
+
+function SAMPLE() {
+  return `
+    import { openStore, saveResult } from './src/store';
+    import { openPersonal, put } from './src/personal-store';
+    const at = (days, hour = 23, minute = 59) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(hour, minute, 0, 0); return d.toISOString(); };
+    const status = (over = {}) => ({ submitted: false, state: 'unsubmitted', late: false, missing: false, excused: false, ...over });
+    const names = ['Linear Algebra', 'Computer Architecture', 'Organic Chemistry', 'World History'];
+    const work = [
+      [['Problem Set 9', 1], ['Quiz 7', -2, { submitted: true }], ['Problem Set 10', 8], ['Final review', 11]],
+      [['Lab 4 report', -1], ['Cache simulator', 3], ['Pipeline homework', 6]],
+      [['Pre-lab 6', 1, {}, 9], ['Mechanisms worksheet', 4], ['Reading 12', 1, { submitted: true }]],
+      [['Essay draft', 5], ['Map quiz', 9]],
+    ];
+    export async function save() {
+      const db = await openStore(), origin = 'http://localhost';
+      const read = (r) => saveResult(db, origin, { ok: true, read: { userId: '7', ...r } }, new Date().toISOString());
+      await read({ page: 'courses', courses: names.map((name, i) => ({ id: String(i + 1), name, term: 'Spring', enrollment: 'current', canOpen: true })) });
+      for (const [c, list] of work.entries()) {
+        await read({ page: 'grades', courseId: String(c + 1), gradingPeriodId: null, assignments: list.map(([title, days, over, hour], i) =>
+          ({ id: String((c + 1) * 100 + i), title, dueAt: at(days, hour), status: status(over) })) });
+      }
+      db.close();
+      const mine = await openPersonal();
+      await put(mine, 'tasks', { id: 't1', title: 'Book study room', dueAt: at(2), priority: 'none', done: false, createdAt: at(0) });
+      await put(mine, 'notes', { id: 'n1', text: 'Office hours moved to Thursday, 3 pm.', updatedAt: at(0) });
+      mine.close();
+    }`;
+}

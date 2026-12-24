@@ -49,13 +49,13 @@ export const saved = async () => {
 };
 export const saveLayout = async (widgets: Layout['widgets']) => {
   const db = await openPersonal();
-  await put(db, 'layouts', { id: 'main', widgets });
+  await put(db, 'layouts', { id: 'main', grid: 2, widgets });
   db.close();
 };
 
 /** Opens the page with only this widget on it. */
 export const openWidget = async (type: string, settings: Record<string, string> = {}) => {
-  await saveLayout([{ id: type, type, x: 0, y: 0, w: 6, h: 8, settings }]);
+  await saveLayout([{ id: type, type, x: 0, y: 0, w: 6, h: 2, settings }]);
   await open();
 };
 export const personal = async () => {

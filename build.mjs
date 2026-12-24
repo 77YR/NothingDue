@@ -60,11 +60,16 @@ for (const [target, { engine, manifest }] of Object.entries(targets)) {
     entryPoints: ['src/content.ts', 'src/background.ts', 'src/newtab.tsx'],
     bundle: true,
     outdir: out,
+    loader: { '.woff2': 'file' },
+    assetNames: 'fonts/[name]',
     target: engine,
     jsx: 'automatic',
     define: { 'process.env.NODE_ENV': '"production"', CANVAS_ORIGIN: JSON.stringify(url.origin), BROWSER: JSON.stringify(target) },
   });
   await cp('src/newtab.html', `${out}/newtab.html`);
+  for (const font of ['@fontsource/lato', '@fontsource-variable/newsreader', '@fontsource-variable/spline-sans-mono']) {
+    await cp(`node_modules/${font}/LICENSE`, `${out}/fonts/LICENSE-${font.split('/')[1]}.txt`);
+  }
   await writeFile(`${out}/manifest.json`, `${JSON.stringify(manifest, null, 2)}\n`);
   console.log(`Built ${out} for ${url.origin}`);
 }

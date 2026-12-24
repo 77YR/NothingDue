@@ -21,7 +21,7 @@ interface Item {
   subtasks: Subtask[];
 }
 export interface TaskItem extends Item { kind: 'task'; task: Task }
-export interface CanvasItem extends Item { kind: 'canvas'; mark: AssignmentMark; course: string; status: string; url: string }
+export interface CanvasItem extends Item { kind: 'canvas'; mark: AssignmentMark; courseId: string; course: string; status: string; url: string }
 export type TodoItem = TaskItem | CanvasItem;
 
 export interface TodoSettings { source: string; sort: string }
@@ -53,6 +53,7 @@ export function buildTodo({ canvas, personal, now }: WorkspaceData, { source, so
         dueText: a.dueAt ? dateTimeText(a.dueAt) : a.dueAt === undefined ? 'Due date unknown' : '',
         priority: mark.priority, subtasks: mark.subtasks ?? [],
         ticked: mark.done, finished, overdue: !finished && isPast(a.dueAt),
+        courseId: a.courseId,
         course: names.get(a.courseId) ?? `Course ${a.courseId}`,
         status: a.notSeenSince ? 'No longer listed in Canvas' : `${statusText(a.status)} in Canvas`,
         url: `${a.origin}/courses/${a.courseId}/assignments/${a.id}`,

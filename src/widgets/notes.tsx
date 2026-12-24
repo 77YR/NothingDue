@@ -75,7 +75,7 @@ function Notes({ data, actions }: WidgetProps) {
           {!note && <option value={id}>New note</option>}
           {notes.map((n) => <option key={n.id} value={n.id}>{nameOf(n)}</option>)}
         </select>
-        <button type="button" onClick={startNew}>New note</button>
+        <button type="button" className="primary" onClick={startNew}>New note</button>
         {note && <ConfirmButton key={id} label="Delete note" confirm="Click again to delete" onConfirm={remove} />}
       </div>
       <textarea
@@ -90,7 +90,8 @@ function Notes({ data, actions }: WidgetProps) {
 export const notes: WidgetType = {
   type: 'notes',
   name: 'Notes',
-  size: { w: 5, h: 14, minW: 3, minH: 5, maxW: 12, maxH: 30 },
+  description: 'Notes that save themselves.',
+  size: { w: 4, h: 2, minW: 3, minH: 1, maxW: 8, maxH: 4 },
   options: [],
   View: Notes,
 };

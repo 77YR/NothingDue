@@ -37,19 +37,28 @@ export interface Note {
   updatedAt: string;
 }
 
-export interface PlacedWidget {
-  id: string;
-  type: string;
+/** A place on the grid, in columns and rows. */
+export interface Box {
   x: number;
   y: number;
   w: number;
   h: number;
+}
+
+export interface PlacedWidget extends Box {
+  id: string;
+  type: string;
   settings: Record<string, string>;
 }
 
 export interface Layout {
   id: string;
+  /** Missing in layouts saved with the first, smaller rows. */
+  grid?: 2;
+  /** Placed on 12 columns. */
   widgets: PlacedWidget[];
+  /** Places by widget id for windows with 6 columns or 1, once the student has arranged one. */
+  narrow?: Partial<Record<6 | 1, Record<string, Box>>>;
 }
 
 export interface PersonalData {

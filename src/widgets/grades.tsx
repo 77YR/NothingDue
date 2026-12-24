@@ -1,6 +1,7 @@
 import { dateText } from '../dates';
 import type { AssignmentRecord, Grade } from '../types';
 import { buildView, courseChoices } from '../view';
+import { courseStyle } from '../colors';
 import type { WidgetProps, WidgetType } from './types';
 
 const number = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 });
@@ -31,8 +32,8 @@ function Grades({ data, settings }: WidgetProps) {
         if (!course.gradesUrl && own.length === 0) return null;
         const unread = own.length === 0 || own.every((a) => a.grade === undefined);
         return (
-          <section key={course.id}>
-            <h3>{course.gradesUrl ? <a href={course.gradesUrl}>{course.name}</a> : course.name}</h3>
+          <section key={course.id} style={courseStyle(data.canvas, course.id)}>
+            <h3 className="course">{course.gradesUrl ? <a href={course.gradesUrl}>{course.name}</a> : course.name}</h3>
             <span className="detail">{course.freshness}</span>
             {graded.length === 0 && (
               <p className="detail">{unread ? "Open this course's Grades page to read its scores." : 'Nothing graded yet.'}</p>
@@ -44,7 +45,7 @@ function Grades({ data, settings }: WidgetProps) {
                     <a href={`${a.origin}/courses/${a.courseId}/assignments/${a.id}`}>{a.title}</a>
                     {a.dueAt && <span className="detail">Due {dateText(a.dueAt)}</span>}
                   </span>
-                  <span>{a.text}</span>
+                  <span className="mono">{a.text}</span>
                 </li>
               ))}
             </ul>
@@ -59,7 +60,8 @@ function Grades({ data, settings }: WidgetProps) {
 export const grades: WidgetType = {
   type: 'grades',
   name: 'Grades',
-  size: { w: 6, h: 12, minW: 3, minH: 4, maxW: 12, maxH: 30 },
+  description: 'Scores by course, newest first.',
+  size: { w: 4, h: 2, minW: 3, minH: 1, maxW: 8, maxH: 4 },
   options: [{ key: 'course', label: 'Course', choices: courseChoices, default: 'all' }],
   View: Grades,
 };

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, test, vi } from 'vitest';
-import { monthWeeks } from '../src/calendar';
+import { monthWeeks, weeksFrom } from '../src/calendar';
 import { endOfDay } from '../src/dates';
 import { assignment, click, main, openWidget, readGrades, savePersonal } from './app';
 
@@ -22,6 +22,11 @@ describe('monthWeeks', () => {
       expect(days.length % 7).toBe(0);
     }
   });
+});
+
+test('weeksFrom starts with the week that has the day', () => {
+  expect(weeksFrom('2027-01-05', 2, 0).map((w) => [w[0], w[6]])).toEqual([['2027-01-03', '2027-01-09'], ['2027-01-10', '2027-01-16']]);
+  expect(weeksFrom('2027-01-03', 1, 1)[0]![0]).toBe('2026-12-28');
 });
 
 const now = new Date(2027, 0, 5, 9);
@@ -51,20 +56,30 @@ test('opens on today and lists the picked day', async () => {
 });
 test('a crowded day shows three and counts the rest, and lists all', async () => {
   await readGrades('1', ...[1, 2, 3, 4, 5].map((n) => assignment(String(n), `Quiz ${n}`, local(5, 10 + n))));
-  await openAt();
+  await openAt({ view: 'month' });
   expect(cell('Tuesday, January 5').textContent).toContain('+2 more');
   expect(dayList()).toContain('Quiz 5');
   vi.useRealTimers();
 });
 test('moves between months across a year change, and back to today', async () => {
-  await openAt();
-  await click('Previous month');
+  await openAt({ view: 'month' });
+  await click('Previous');
   expect(main.querySelector('h3')!.textContent).toBe('December 2026');
-  await click('Next month');
-  await click('Next month');
+  await click('Next');
+  await click('Next');
   expect(main.querySelector('h3')!.textContent).toBe('February 2027');
   await click('Today');
   expect(main.querySelector('h3')!.textContent).toBe('January 2027');
+  vi.useRealTimers();
+});
+test('moves two weeks at a time, and switches to the month it shows', async () => {
+  await openAt();
+  expect(main.querySelector('h3')!.textContent).toBe('Jan 3 – Jan 16');
+  await click('Next');
+  await click('Next');
+  expect(main.querySelector('h3')!.textContent).toBe('Jan 31 – Feb 13');
+  await click('Month');
+  expect(main.querySelector('h3')!.textContent).toBe('February 2027');
   vi.useRealTimers();
 });
 test('can start the week on Monday', async () => {

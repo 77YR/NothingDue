@@ -11,6 +11,14 @@ export function monthWeeks(year: number, month: number, weekStart: number): stri
     Array.from({ length: 7 }, (_, i) => localDay(new Date(year, month, 1 - lead + week * 7 + i))));
 }
 
+/** Whole weeks from the one that contains `day`. */
+export function weeksFrom(day: string, count: number, weekStart: number): string[][] {
+  const [y, m, d] = day.split('-').map(Number) as [number, number, number];
+  const lead = (new Date(y, m - 1, d).getDay() - weekStart + 7) % 7;
+  return Array.from({ length: count }, (_, week) =>
+    Array.from({ length: 7 }, (_, i) => localDay(new Date(y, m - 1, d - lead + week * 7 + i))));
+}
+
 /** Everything with a due date, by the student's local day. */
 export function itemsByDay(data: WorkspaceData): Map<string, TodoItem[]> {
   const { open, finished } = buildTodo(data, { source: 'all', sort: 'due' });
