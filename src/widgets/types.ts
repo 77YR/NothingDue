@@ -1,0 +1,46 @@
+import type { ComponentType } from 'react';
+import type { PersonalData, PersonalStore } from '../personal-store';
+import type { CachedData } from '../store';
+
+export interface WorkspaceData {
+  /** Null until a Canvas page has been read. */
+  canvas: CachedData | null;
+  personal: PersonalData;
+  now: Date;
+}
+
+/** Save or delete the student's own records. Failures are shown by the workspace. */
+export interface Actions {
+  put<S extends PersonalStore>(store: S, record: PersonalData[S][number]): void;
+  remove(store: PersonalStore, key: string): void;
+}
+
+export interface Choice {
+  value: string;
+  label: string;
+}
+
+/** A setting is a choice from a list, so one form serves every widget. */
+export interface WidgetOption {
+  key: string;
+  label: string;
+  /** A function when the choices depend on saved data, such as the list of courses. */
+  choices: Choice[] | ((data: WorkspaceData) => Choice[]);
+  default: string;
+}
+
+export interface WidgetProps {
+  data: WorkspaceData;
+  /** Has a valid value for every option of the widget. */
+  settings: Record<string, string>;
+  actions: Actions;
+}
+
+export interface WidgetType {
+  type: string;
+  name: string;
+  /** In grid cells. The grid is 12 columns wide. */
+  size: { w: number; h: number; minW: number; minH: number; maxW: number; maxH: number };
+  options: WidgetOption[];
+  View: ComponentType<WidgetProps>;
+}

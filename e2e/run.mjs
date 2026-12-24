@@ -1,0 +1,323 @@
+// Loads the built extension in a real browser with a throwaway profile and drives it against mock Canvas pages.
+// Usage: node e2e/run.mjs chromium|firefox   (CHROME_PATH / FIREFOX_PATH choose the browser)
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { appendFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
+import http from 'node:http';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { build } from 'esbuild';
+import puppeteer from 'puppeteer-core';
+
+const target = process.argv[2];
+const firefox = target === 'firefox';
+assert.ok(firefox || target === 'chromium', 'Usage: node e2e/run.mjs chromium|firefox');
+const executablePath = [
+  firefox ? process.env.FIREFOX_PATH : process.env.CHROME_PATH,
+  ...(firefox
+    ? ['C:/Program Files/Zen Browser/zen.exe', 'C:/Program Files/Mozilla Firefox/firefox.exe']
+    : ['C:/Program Files/Google/Chrome/Application/chrome.exe']),
+].find((p) => p && existsSync(p));
+assert.ok(executablePath, `No browser found. Set ${firefox ? 'FIREFOX_PATH' : 'CHROME_PATH'}.`);
+
+const temp = mkdtempSync(join(tmpdir(), 'canvas-e2e-'));
+const profile = join(temp, 'profile');
+const PORT = firefox ? 8138 : 8137;
+const BASE = `http://localhost:${PORT}`;
+execFileSync('node', ['build.mjs'], { env: { ...process.env, CANVAS_URL: BASE, OUT_DIR: join(temp, 'ext') } });
+const ext = resolve(temp, 'ext', target);
+// Firefox automation cannot open or look into an extension's page. This copy opens the page when the test
+// visits /open-list, reports what the page shows to the test server, and clicks what the test server says.
+if (firefox) {
+  appendFileSync(join(ext, 'background.js'), `
+chrome.tabs.onUpdated.addListener(async (id, change, tab) => {
+  if (change.status !== 'complete' || tab.url !== '${BASE}/open-list') return;
+  const own = (await chrome.tabs.query({})).filter((t) => t.url?.startsWith(chrome.runtime.getURL('')));
+  await chrome.tabs.remove(own.map((t) => t.id));
+  chrome.tabs.create({ url: chrome.runtime.getURL('newtab.html') });
+});`);
+  appendFileSync(join(ext, 'newtab.js'), `
+const main = document.querySelector('main');
+const report = () => fetch('${BASE}/report', { method: 'POST', body: main.innerText });
+new MutationObserver(report).observe(main, { childList: true, subtree: true, characterData: true });
+(async () => {
+  for (;;) {
+    const selector = await (await fetch('${BASE}/next-click')).text();
+    document.querySelector(selector).click();
+    await fetch('${BASE}/clicked');
+  }
+})();`);
+}
+const pages = `node_modules/.cache/pages-${target}.mjs`;
+await build({ entryPoints: ['test/pages.ts'], outfile: pages, bundle: true, platform: 'node', format: 'esm', packages: 'external' });
+const { coursesPage, gradesPage, defaults } = await import(`../${pages}`);
+
+let signedIn = true;
+let canvasUp = true;
+let grades = gradesPage();
+const hits = [];
+let reported = null;
+let nextClick = Promise.withResolvers();
+let clicked = () => {};
+const server = http.createServer((req, res) => {
+  if (req.url === '/report') {
+    let text = '';
+    req.on('data', (d) => (text += d)).on('end', () => { reported = text; res.end(); });
+    return;
+  }
+  if (req.url === '/next-click') {
+    return void nextClick.promise.then((selector) => {
+      if (req.socket.destroyed) return;
+      nextClick = Promise.withResolvers();
+      res.end(selector);
+    });
+  }
+  if (req.url === '/clicked') return void (res.end(), clicked());
+  if (req.url === '/open-list') return res.end('ok');
+  hits.push(req.url);
+  if (req.url === '/favicon.ico') return res.writeHead(204).end();
+  if (!canvasUp) return req.destroy();
+  if (!signedIn && req.url !== '/login') return res.writeHead(302, { location: '/login' }).end();
+  res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+  if (req.url === '/login') return res.end('<h1>Log in</h1>');
+  res.end(req.url === '/courses' ? coursesPage() : grades);
+});
+
+let browser, listUrl;
+async function launch() {
+  browser = await puppeteer.launch({
+    browser: firefox ? 'firefox' : 'chrome',
+    executablePath, headless: true, userDataDir: profile,
+    ...(firefox
+      // Keeps this apart from a window that is already open.
+      // The test add-on is a temporary one. The two settings keep its data after a restart, as a normal install does.
+      ? {
+          args: ['--no-remote'],
+          extraPrefsFirefox: {
+            'extensions.webextensions.keepStorageOnUninstall': true,
+            'extensions.webextensions.keepUuidOnUninstall': true,
+          },
+        }
+      : { pipe: true, enableExtensions: true }),
+  });
+  const id = await browser.installExtension(ext);
+  listUrl = `chrome-extension://${id}/newtab.html`;
+}
+
+const step = async (name, run) => { await run(); console.log(`✓ ${name}`); };
+
+/** Opens the extension's page and returns how to read its text and clear its data. */
+async function openList() {
+  const p = await browser.newPage();
+  if (firefox) {
+    reported = null;
+    await p.goto(`${BASE}/open-list`);
+    return {
+      text: async () => reported ?? '',
+      click: (selector) => new Promise((resolve) => { clicked = resolve; nextClick.resolve(selector); }),
+    };
+  }
+  await p.setViewport({ width: 1280, height: 900 });
+  await p.goto(listUrl);
+  return { page: p, text: () => p.$eval('main', (e) => e.innerText), click: (selector) => p.click(selector) };
+}
+
+async function shows(list, text) {
+  const deadline = Date.now() + 8000;
+  while (!(await list.text()).includes(text)) {
+    assert.ok(Date.now() < deadline, `List never showed "${text}". It shows: ${await list.text()}`);
+    await new Promise((r) => setTimeout(r, 50));
+  }
+}
+
+async function gone(list, text) {
+  const deadline = Date.now() + 8000;
+  while (!(await list.text()) || (await list.text()).includes(text)) {
+    assert.ok(Date.now() < deadline, `List still shows "${text}": ${await list.text()}`);
+    await new Promise((r) => setTimeout(r, 50));
+  }
+}
+
+try {
+  await new Promise((r) => server.listen(PORT, r));
+  await launch();
+  console.log(`${await browser.version()} (${executablePath})`);
+  const canvas = await browser.newPage();
+  let tab = await openList();
+
+  await step('starts empty', () => shows(tab, 'Nothing read yet'));
+  await step('Courses page appears on the open list, with upcoming courses', async () => {
+    await canvas.goto(`${BASE}/courses`);
+    await shows(tab, 'Biology & Lab');
+    assert.match(await tab.text(), /Chemistry\s+Not open yet/);
+  });
+  await step('Grades page fills in assignments, titles shown as text', async () => {
+    await canvas.goto(`${BASE}/courses/101/grades`);
+    await shows(tab, 'Quiz <b>1</b>');
+    const text = await tab.text();
+    assert.match(text, /Past due, not submitted \(1\)\s+Lab/);
+    assert.match(text, /Upcoming \(1\)\s+Essay/);
+    assert.match(text, /Graded, late/);
+    assert.ok(!text.includes('private note'));
+  });
+  await step('extension makes no requests of its own', () =>
+    assert.deepEqual(hits.filter((u) => u !== '/favicon.ico'), ['/courses', '/courses/101/grades']));
+  await step('changed page layout keeps earlier data and says so', async () => {
+    grades = gradesPage(defaults, { table: false });
+    await canvas.goto(`${BASE}/courses/101/grades`);
+    await shows(tab, 'Showing earlier data');
+    assert.match(await tab.text(), /Essay/);
+  });
+  await step('signed out keeps earlier data', async () => {
+    signedIn = false;
+    await canvas.goto(`${BASE}/courses/101/grades`);
+    assert.equal(new URL(canvas.url()).pathname, '/login');
+    tab = await openList();
+    await shows(tab, 'Essay');
+    signedIn = true;
+  });
+  if (!firefox) await step('saves after Chrome stops the service worker', async () => {
+    const isWorker = (t) => t.type() === 'service_worker' && t.url().startsWith('chrome-extension://');
+    const worker = await (await browser.waitForTarget(isWorker)).worker();
+    await worker.close();
+    for (let i = 0; browser.targets().some(isWorker); i++) {
+      assert.ok(i < 100, 'service worker did not stop');
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    grades = gradesPage([{ ...defaults[0], title: 'Essay v2' }]);
+    await canvas.goto(`${BASE}/courses/101/grades`);
+    await shows(tab, 'Essay v2');
+    await shows(tab, 'No longer listed in Canvas');
+  });
+  await step('ticking Canvas work is saved without changing Canvas data', async () => {
+    tab = await openList();
+    await shows(tab, 'Essay');
+    await tab.click('[data-widget=todo] input[type=checkbox]');
+    await shows(tab, 'Finished (');
+  });
+  if (!firefox) {
+    const { page } = tab;
+    await step('adds a task, which also shows on the calendar', async () => {
+      const day = new Date();
+      const local = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+      await page.type('[aria-label="New task"]', 'Buy lab coat');
+      await page.$eval('[aria-label="New task due date"]', (e, value) => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, value);
+        e.dispatchEvent(new Event('input', { bubbles: true }));
+      }, local);
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(() => ['todo', 'calendar'].every((w) =>
+        document.querySelector(`[data-widget=${w}]`).innerText.includes('Buy lab coat')));
+    });
+    await step('a note typed just before the tab closes is kept', async () => {
+      await page.type('[data-widget=notes] textarea', 'Room 2.410');
+      await page.close();
+      tab = await openList();
+      await tab.page.waitForFunction(() => document.querySelector('[data-widget=notes] textarea')?.value === 'Room 2.410');
+    });
+  }
+  await step('removes a widget', async () => {
+    tab = await openList();
+    await shows(tab, 'Courses');
+    await tab.click('#edit');
+    await tab.click('[data-widget=courses] .widget-bar button');
+    await tab.click('#edit');
+    await gone(tab, 'Not open yet');
+  });
+  let arranged;
+  if (!firefox) {
+    const { page } = tab;
+    const boxes = () => page.$$eval('.react-grid-item:not(.react-grid-placeholder)', (all) => all.map((e) => {
+      const { x, y, width, height } = e.getBoundingClientRect();
+      return { type: e.querySelector('[data-widget]').dataset.widget, x, y, width, height };
+    }));
+    const settled = async () => {
+      for (let last = ''; ;) {
+        const now = JSON.stringify(await boxes());
+        if (now === last) return JSON.parse(now);
+        last = now;
+        await new Promise((r) => setTimeout(r, 250));
+      }
+    };
+    const drag = async (selector, dx, dy) => {
+      const { x, y, width, height } = await (await page.$(selector)).boundingBox();
+      const from = [x + width / 2, y + height / 2];
+      await page.mouse.move(...from);
+      await page.mouse.down();
+      await page.mouse.move(from[0] + dx, from[1] + dy, { steps: 10 });
+      await page.mouse.up();
+      return settled();
+    };
+    const apart = (list) => list.every((a, i) => list.slice(i + 1).every((b) =>
+      a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y));
+    const COURSES = '.react-grid-item:has([data-widget=courses])';
+    if (process.env.SCREENSHOT) await page.screenshot({ path: process.env.SCREENSHOT, fullPage: true });
+    await step('widgets stay put outside layout editing', async () => {
+      const before = await settled();
+      assert.deepEqual(await drag('[data-widget=assignments] .widget-bar', 300, 0), before);
+    });
+    await step('adds, resizes and moves widgets without overlap', async () => {
+      await page.click('#edit');
+      await page.evaluate(() => [...document.querySelectorAll('header button')].find((b) => b.textContent === 'Add Courses').click());
+      const added = await settled();
+      assert.equal(added.length, 5);
+      const courses = (list) => list.find((b) => b.type === 'courses');
+      const resized = await drag(`${COURSES} .react-resizable-handle`, -110, -150);
+      assert.ok(courses(resized).width < courses(added).width && courses(resized).height < courses(added).height, 'did not resize');
+      const moved = await drag(`${COURSES} .widget-bar`, -800, 0);
+      assert.ok(courses(moved).x < courses(resized).x, 'did not move');
+      for (const list of [added, resized, moved]) assert.ok(apart(list), `overlap: ${JSON.stringify(list)}`);
+    });
+    await step('configures a widget', async () => {
+      await shows(tab, 'No longer listed in Canvas');
+      await page.select('[data-widget=assignments] label:last-child select', 'open');
+      await gone(tab, 'No longer listed in Canvas');
+      await page.click('#edit');
+      arranged = await settled();
+    });
+    await step('narrow window stacks widgets and keeps the saved layout', async () => {
+      await page.setViewport({ width: 500, height: 900 });
+      await page.waitForSelector('.stack');
+      assert.equal(await page.$$eval('.stack .widget', (all) => new Set(all.map((e) => e.getBoundingClientRect().x)).size), 1);
+      await page.setViewport({ width: 1280, height: 900 });
+      await page.waitForSelector('.react-grid-item');
+      assert.deepEqual(await settled(), arranged);
+    });
+  }
+  await browser.close();
+  canvasUp = false;
+  await launch();
+  tab = await openList();
+  await step('restart with Canvas unreachable still shows the list', () => shows(tab, 'Essay'));
+  await step('restart keeps the layout', async () => {
+    if (firefox) return gone(tab, 'Not open yet');
+    await tab.page.waitForSelector('.react-grid-item');
+    await new Promise((r) => setTimeout(r, 400));
+    assert.deepEqual(await tab.page.$$eval('.react-grid-item', (all) => all.map((e) => {
+      const { x, y, width, height } = e.getBoundingClientRect();
+      return { type: e.querySelector('[data-widget]').dataset.widget, x, y, width, height };
+    })), arranged);
+    await gone(tab, 'No longer listed in Canvas');
+  });
+  await step('restart keeps the tick, task and note', async () => {
+    await shows(tab, 'Finished (');
+    if (firefox) return;
+    await shows(tab, 'Buy lab coat');
+    assert.equal(await tab.page.$eval('[data-widget=notes] textarea', (e) => e.value), 'Room 2.410');
+  });
+  await step('clear removes the Canvas data and leaves personal data', async () => {
+    await tab.click('#clear');
+    await tab.click('#clear');
+    await shows(tab, 'Nothing read yet');
+    if (!firefox) await shows(tab, 'Buy lab coat');
+  });
+} finally {
+  await browser?.close();
+  server.close();
+  try {
+    rmSync(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  } catch (error) {
+    // Do not let a file the browser still holds hide the test's own failure.
+    console.warn(`Could not remove ${temp}: ${error.code}`);
+  }
+}

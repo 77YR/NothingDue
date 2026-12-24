@@ -1,0 +1,81 @@
+export type PageKind = 'courses' | 'grades';
+
+/** Which list on the Courses page the course is in. */
+export type Enrollment = 'current' | 'future' | 'past';
+
+export interface CourseFields {
+  id: string;
+  name: string;
+  term: string | null;
+  enrollment: Enrollment;
+  /** False when Canvas shows the course without a link, as it does before the term starts. */
+  canOpen: boolean;
+}
+
+/** Status exactly as the Grades page shows it. `graded` does not imply `submitted`. */
+export interface SubmissionStatus {
+  submitted: boolean;
+  state: string;
+  late: boolean;
+  missing: boolean;
+  excused: boolean;
+}
+
+export interface AssignmentFields {
+  id: string;
+  title: string;
+  /** ISO timestamp, null when Canvas says there is none, undefined when the page did not say. */
+  dueAt: string | null | undefined;
+  status: SubmissionStatus;
+}
+
+export interface CoursesRead {
+  page: 'courses';
+  userId: string;
+  courses: CourseFields[];
+}
+
+export interface GradesRead {
+  page: 'grades';
+  userId: string;
+  courseId: string;
+  /** Grading period shown on the page, or null when it lists the whole course. */
+  gradingPeriodId: string | null;
+  assignments: AssignmentFields[];
+}
+
+export type PageRead = CoursesRead | GradesRead;
+
+export type ReadFailure = 'page-not-recognized' | 'not-own-grades';
+
+export type ReadResult =
+  | { ok: true; read: PageRead }
+  | { ok: false; page: PageKind; courseId: string | null; userId: string | null; reason: ReadFailure };
+
+/** Bookkeeping kept next to every Canvas-owned record. */
+interface Tracking {
+  key: string;
+  origin: string;
+  userId: string;
+  readAt: string;
+  /** Set when a later, comparable read no longer listed the record. */
+  notSeenSince: string | null;
+}
+
+export interface CourseRecord extends CourseFields, Tracking {}
+
+export interface AssignmentRecord extends AssignmentFields, Tracking {
+  courseId: string;
+  gradingPeriodId: string | null;
+}
+
+export interface SyncRecord {
+  key: string;
+  origin: string;
+  userId: string;
+  page: PageKind;
+  courseId: string | null;
+  lastAttemptAt: string;
+  lastSuccessAt: string | null;
+  lastFailure: ReadFailure | null;
+}
