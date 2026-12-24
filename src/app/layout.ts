@@ -1,3 +1,4 @@
+import { moveElement, verticalCompactor } from 'react-grid-layout/core';
 import type { Layout, PlacedWidget } from '../personal-store';
 import type { Choice, WidgetOption, WidgetType, WorkspaceData } from '../widgets/types';
 
@@ -15,6 +16,7 @@ export const defaultLayout = (): Layout => ({
     { id: 'courses', type: 'courses', x: 9, y: 0, w: 3, h: 13, settings: {} },
     { id: 'calendar', type: 'calendar', x: 0, y: 13, w: 7, h: 14, settings: {} },
     { id: 'notes', type: 'notes', x: 7, y: 13, w: 5, h: 14, settings: {} },
+    { id: 'grades', type: 'grades', x: 0, y: 27, w: 6, h: 12, settings: {} },
   ],
 });
 
@@ -72,6 +74,36 @@ export function applyGrid(layout: Layout, positions: readonly Position[]): Layou
       return p ? { ...widget, x: p.x, y: p.y, w: p.w, h: p.h } : widget;
     }),
   };
+}
+
+/** Moves or resizes a widget by one step, for keyboard use. Other widgets make room as they do when dragging. */
+export function nudge(layout: Layout, id: string, by: Partial<Box>, type: WidgetType | undefined): Layout {
+  const start = layout.widgets.find((w) => w.id === id);
+  if (!start) return layout;
+  const toItems = () => layout.widgets.map(({ id: i, x, y, w, h }) => ({ i, x, y, w, h }));
+  const settle = (items: Position[]) => applyGrid(layout, verticalCompactor.compact(items, COLS));
+  const before = settle(toItems());
+
+  if (by.w || by.h) {
+    const { minW = 1, maxW = COLS, minH = 1, maxH = 100 } = type?.size ?? {};
+    return settle(toItems().map((item) => (item.i !== id ? item : {
+      ...item,
+      w: clamp(item.w + (by.w ?? 0), minW, Math.min(maxW, COLS - item.x)),
+      h: clamp(item.h + (by.h ?? 0), minH, maxH),
+    })));
+  }
+  // One row up or down often changes nothing, because widgets close the gap again. Go on until something moves.
+  const from = before.widgets.find((w) => w.id === id)!;
+  const reach = by.y ? 100 : 1;
+  for (let step = 1; step <= reach; step++) {
+    const x = clamp(from.x + (by.x ?? 0), 0, COLS - from.w);
+    const y = Math.max(0, from.y + (by.y ?? 0) * step);
+    const items = before.widgets.map(({ id: i, x: ix, y: iy, w, h }) => ({ i, x: ix, y: iy, w, h }));
+    const next = settle(moveElement(items, items.find((i) => i.i === id)!, x, y, true, false, 'vertical', COLS));
+    const moved = next.widgets.find((w) => w.id === id)!;
+    if (moved.x !== from.x || moved.y !== from.y) return next;
+  }
+  return before;
 }
 
 export const setSetting = (layout: Layout, id: string, key: string, value: string): Layout => ({

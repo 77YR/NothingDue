@@ -37,16 +37,17 @@ describe('Courses page', () => {
 
 describe('Grades page', () => {
   test('joins visible rows with exact embedded due dates', () => {
+    const grade = { score: null, pointsPossible: 10, hidden: false, text: null };
     const none = { submitted: false, late: false, missing: false, excused: false };
     expect(grades(gradesPage())).toEqual({
       ok: true,
       read: {
         page: 'grades', userId: '7', courseId: '101', gradingPeriodId: null,
         assignments: [
-          { id: '11', title: 'Essay', dueAt: '2027-01-06T05:59:59.000Z', status: { ...none, state: 'unsubmitted' } },
-          { id: '12', title: 'Quiz <b>1</b>', dueAt: null, status: { ...none, state: 'graded', submitted: true, late: true } },
-          { id: '13', title: 'Lab', dueAt: '2026-12-01T05:59:59.000Z', status: { ...none, state: 'unsubmitted', missing: true } },
-          { id: '14', title: 'Reading', dueAt: '2026-12-02T05:59:59.000Z', status: { ...none, state: 'graded', excused: true } },
+          { id: '11', title: 'Essay', dueAt: '2027-01-06T05:59:59.000Z', status: { ...none, state: 'unsubmitted' }, grade },
+          { id: '12', title: 'Quiz <b>1</b>', dueAt: null, status: { ...none, state: 'graded', submitted: true, late: true }, grade },
+          { id: '13', title: 'Lab', dueAt: '2026-12-01T05:59:59.000Z', status: { ...none, state: 'unsubmitted', missing: true }, grade },
+          { id: '14', title: 'Reading', dueAt: '2026-12-02T05:59:59.000Z', status: { ...none, state: 'graded', excused: true }, grade },
         ],
       },
     });
@@ -80,6 +81,34 @@ describe('Grades page', () => {
   });
   test('rejects a page with no embedded data', () => {
     expect(grades('<table id="grades_summary"></table>')).toEqual({ ...failure, userId: null });
+  });
+});
+
+describe('grades', () => {
+  const read = (over: object, opts = {}) => {
+    const r = grades(gradesPage([{ ...defaults[0]!, state: 'graded', ...over }], opts));
+    return r?.ok && r.read.page === 'grades' ? r.read.assignments[0]!.grade : r;
+  };
+  const plain = { score: null, pointsPossible: 10, hidden: false, text: null };
+  test.each([
+    ['a score', { score: 8.5 }, { score: 8.5 }],
+    ['a zero', { score: 0 }, { score: 0 }],
+    ['no score, which is not zero', {}, {}],
+    ['a hidden grade', { hidden: true, score: 9 }, { hidden: true }],
+    ['a letter grade', { score: 9, letter: 'A−' }, { score: 9, text: 'A−' }],
+    ['a letter grade while a what-if score is shown', { score: 9, letter: 'A−', whatIf: '1' }, { score: 9, text: 'A−' }],
+    ['a word in place of the score', { score: 10, shown: 'Complete' }, { score: 10, text: 'Complete' }],
+    ['a percentage as the score behind it', { score: 9, shown: '90%' }, { score: 9 }],
+    ['the real score when a what-if score is shown', { score: 6, whatIf: '10' }, { score: 6 }],
+    ['an excused assignment', { excused: true, shown: 'Excused' }, { text: 'Excused' }],
+  ])('reads %s', (_n, page, expected) => {
+    expect(read(page)).toEqual({ ...plain, ...expected });
+  });
+  test('leaves the grade unknown, and still reads the assignment, when the page has no score data', () => {
+    expect(grades(gradesPage(defaults, { env: { submissions: undefined } }))).toMatchObject({ ok: true, read: { assignments: [{ id: '11', grade: undefined }, {}, {}, {}] } });
+  });
+  test('leaves a score out when it is not a number', () => {
+    expect(read({}, { env: { submissions: [{ assignment_id: '11', score: '9' }] } })).toEqual(plain);
   });
 });
 

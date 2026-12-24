@@ -54,7 +54,7 @@ const { coursesPage, gradesPage, defaults } = await import(`../${pages}`);
 
 let signedIn = true;
 let canvasUp = true;
-let grades = gradesPage();
+let grades = gradesPage(defaults.map((a) => (a.id === '12' ? { ...a, score: 8.5 } : a)));
 const hits = [];
 let reported = null;
 let nextClick = Promise.withResolvers();
@@ -158,6 +158,7 @@ try {
     assert.match(text, /Past due, not submitted \(1\)\s+Lab/);
     assert.match(text, /Upcoming \(1\)\s+Essay/);
     assert.match(text, /Graded, late/);
+    assert.match(text, /8\.5 \/ 10 · 85%/);
     assert.ok(!text.includes('private note'));
   });
   await step('extension makes no requests of its own', () =>
@@ -220,7 +221,7 @@ try {
     tab = await openList();
     await shows(tab, 'Courses');
     await tab.click('#edit');
-    await tab.click('[data-widget=courses] .widget-bar button');
+    await tab.click('[aria-label="Remove Courses"]');
     await tab.click('#edit');
     await gone(tab, 'Not open yet');
   });
@@ -260,13 +261,25 @@ try {
       await page.click('#edit');
       await page.evaluate(() => [...document.querySelectorAll('header button')].find((b) => b.textContent === 'Add Courses').click());
       const added = await settled();
-      assert.equal(added.length, 5);
+      assert.equal(added.length, 6);
       const courses = (list) => list.find((b) => b.type === 'courses');
       const resized = await drag(`${COURSES} .react-resizable-handle`, -110, -150);
       assert.ok(courses(resized).width < courses(added).width && courses(resized).height < courses(added).height, 'did not resize');
-      const moved = await drag(`${COURSES} .widget-bar`, -800, 0);
+      const moved = await drag(`${COURSES} .widget-bar h2`, -800, 0);
       assert.ok(courses(moved).x < courses(resized).x, 'did not move');
       for (const list of [added, resized, moved]) assert.ok(apart(list), `overlap: ${JSON.stringify(list)}`);
+    });
+    await step('moves and resizes with the keyboard', async () => {
+      const courses = (list) => list.find((b) => b.type === 'courses');
+      const before = courses(await settled());
+      await page.focus('[aria-label="Move Courses"]');
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.down('Shift');
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.up('Shift');
+      const list = await settled();
+      assert.ok(courses(list).x > before.x && courses(list).width > before.width, 'did not move and resize');
+      assert.ok(apart(list), `overlap: ${JSON.stringify(list)}`);
     });
     await step('configures a widget', async () => {
       await shows(tab, 'No longer listed in Canvas');
@@ -310,6 +323,19 @@ try {
     await tab.click('#clear');
     await shows(tab, 'Nothing read yet');
     if (!firefox) await shows(tab, 'Buy lab coat');
+  });
+  if (!firefox) await step('opens quickly with 500 assignments', async () => {
+    canvasUp = true;
+    grades = gradesPage(Array.from({ length: 500 }, (_, i) => ({ ...defaults[i % 4], id: String(1000 + i), title: `Item ${i}` })));
+    const p = await browser.newPage();
+    await p.goto(`${BASE}/courses/101/grades`);
+    await shows(tab, 'Item 496');
+    const start = Date.now();
+    tab = await openList();
+    await shows(tab, 'Item 496');
+    const took = Date.now() - start;
+    console.log(`  ${took} ms`);
+    assert.ok(took < 3000, `took ${took} ms`);
   });
 } finally {
   await browser?.close();

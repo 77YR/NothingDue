@@ -12,6 +12,14 @@ interface MockAssignment {
   pill?: 'late' | 'missing';
   excused?: boolean;
   inData?: boolean;
+  score?: number;
+  points?: number;
+  /** Shown after the score in the page's hidden original score. */
+  letter?: string;
+  /** What the score column shows, if not the score. */
+  shown?: string;
+  hidden?: boolean;
+  whatIf?: string;
 }
 
 const page = (env: object, body: string) => `<!DOCTYPE html><html><head><script>
@@ -67,7 +75,13 @@ export function gradesPage(
       <td class="due"> Jan 5 by 11:59pm </td>
       <td class="submitted"> ${a.submitted ?? ''} </td>
       <td class="status">${a.pill ? `<span class="submission-${a.pill}-pill"></span>` : ''}</td>
-      <td><span class="submission_status"> ${a.state ?? 'none'} </span></td></tr>`,
+      <td class="assignment_score"><div class="score_holder"><span class="tooltip">
+        <span class="grade ${a.whatIf ? 'changed' : ''}"><span class="tooltip_wrap right"><span class="tooltip_text score_teaser">Click to test a different score</span></span>
+          ${a.hidden ? '<i class="icon-off"></i>' : (a.whatIf ?? a.shown ?? (a.letter ? '' : a.score) ?? '-')}
+        </span><span>/ ${a.points ?? 10}</span></span>
+        <div style="display: none;"><span class="original_score"> ${a.hidden ? '' : [a.score, a.letter && `(${a.letter})`].filter((v) => v !== undefined).join(' ')} </span>
+          <span class="student_entered_score"> ${a.whatIf ?? ''} </span>
+          <span class="submission_status"> ${a.state ?? 'none'} </span></div></div></td></tr>`,
   );
   return page(
     {
@@ -77,10 +91,14 @@ export function gradesPage(
       assignment_groups: [
         {
           id: '1',
-          assignments: assignments.filter((a) => a.inData !== false).map((a) => ({ id: a.id, due_at: a.dueAt ?? null })),
+          assignments: assignments.filter((a) => a.inData !== false).map((a) => ({ id: a.id, due_at: a.dueAt ?? null, points_possible: a.points ?? 10 })),
         },
       ],
-      submissions: [{ submission_comments: [{ comment: 'private note; }\n</script>' }] }],
+      submissions: [
+        { submission_comments: [{ comment: 'private note; }\n</script>' }] },
+        // Canvas leaves the score out while the grade is hidden.
+        ...assignments.map((a) => ({ assignment_id: a.id, ...(a.hidden ? {} : { score: a.score ?? null }) })),
+      ],
       ...opts.env,
     },
     table

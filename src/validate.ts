@@ -1,4 +1,4 @@
-import type { AssignmentFields, CourseFields, Enrollment, ReadFailure, ReadResult } from './types';
+import type { AssignmentFields, CourseFields, Enrollment, Grade, ReadFailure, ReadResult } from './types';
 
 const FAILURES: ReadFailure[] = ['page-not-recognized', 'not-own-grades'];
 
@@ -12,6 +12,11 @@ const isText = (v: unknown): v is string => typeof v === 'string' && v.length > 
 const isBool = (v: unknown): v is boolean => typeof v === 'boolean';
 const isDueDate = (v: unknown): v is string | null | undefined =>
   v === null || v === undefined || (typeof v === 'string' && !Number.isNaN(Date.parse(v)));
+
+const isNumberOrNull = (v: unknown): v is number | null => v === null || Number.isFinite(v);
+const isGrade = (v: unknown): v is Grade =>
+  isObj(v) && isNumberOrNull(v.score) && isNumberOrNull(v.pointsPossible) && isBool(v.hidden)
+  && (v.text === null || (isText(v.text) && v.text.length <= 100));
 
 /** Checks a message from a web page's process and copies only the known fields. */
 export function parseReadResult(message: unknown): ReadResult | null {
@@ -55,5 +60,7 @@ function parseAssignment(v: unknown): AssignmentFields | null {
   if (!isObj(v) || !isId(v.id) || !isText(v.title) || !isDueDate(v.dueAt) || !isObj(v.status)) return null;
   const { submitted, state, late, missing, excused } = v.status;
   if (!isText(state) || !isBool(submitted) || !isBool(late) || !isBool(missing) || !isBool(excused)) return null;
-  return { id: v.id, title: v.title, dueAt: v.dueAt, status: { submitted, state, late, missing, excused } };
+  if (v.grade !== undefined && !isGrade(v.grade)) return null;
+  const grade = v.grade && { score: v.grade.score, pointsPossible: v.grade.pointsPossible, hidden: v.grade.hidden, text: v.grade.text };
+  return { id: v.id, title: v.title, dueAt: v.dueAt, status: { submitted, state, late, missing, excused }, grade };
 }

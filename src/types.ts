@@ -21,12 +21,25 @@ export interface SubmissionStatus {
   excused: boolean;
 }
 
+/** The student's grade as the Grades page gives it. "What-if" scores are never read. */
+export interface Grade {
+  /** Null when there is no score, or none the page shows. Never zero for a missing score. */
+  score: number | null;
+  pointsPossible: number | null;
+  /** The instructor has not posted the grade. */
+  hidden: boolean;
+  /** What Canvas shows in place of a number, such as a letter grade. */
+  text: string | null;
+}
+
 export interface AssignmentFields {
   id: string;
   title: string;
   /** ISO timestamp, null when Canvas says there is none, undefined when the page did not say. */
   dueAt: string | null | undefined;
   status: SubmissionStatus;
+  /** Undefined when the page did not say, or was read before scores were saved. */
+  grade?: Grade | undefined;
 }
 
 export interface CoursesRead {

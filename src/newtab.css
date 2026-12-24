@@ -31,6 +31,8 @@ button { cursor: pointer; }
   background: var(--card); border: 1px solid var(--line); border-radius: 10px;
 }
 .widget-bar { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.5rem 0.75rem; }
+.widget-bar h2 { flex: 1; }
+.widget-bar .move:not(:focus) { opacity: 0.6; }
 .widget-options { padding: 0 0.75rem 0.5rem; }
 .widget-body { flex: 1; min-height: 0; overflow: auto; padding: 0 0.75rem 0.75rem; }
 .editing .widget { border-style: dashed; border-color: var(--accent); }

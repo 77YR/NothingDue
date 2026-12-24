@@ -1,4 +1,4 @@
-import type { AssignmentFields } from '../types';
+import type { AssignmentFields, Grade } from '../types';
 import { asId, text } from './page-data';
 import { PageRejected, type PageReader } from './reader';
 
@@ -19,6 +19,7 @@ function readAssignments(doc: Document, env: Env): AssignmentFields[] {
   const table = doc.querySelector('#grades_summary');
   if (!table) throw new PageRejected();
   const dueDates = embeddedDueDates(env);
+  const gradeOf = gradeReader(env);
   // Group and course totals share the prefix but have no numeric id.
   const rows = [...table.querySelectorAll('tr[id^="submission_"]')].filter((r) => asId(assignmentId(r)));
   const assignments = rows.map((row): AssignmentFields => {
@@ -38,6 +39,7 @@ function readAssignments(doc: Document, env: Env): AssignmentFields[] {
         missing: !!row.querySelector('.submission-missing-pill'),
         excused: row.classList.contains('excused'),
       },
+      grade: gradeOf(id, row),
     };
   });
   // Rows and data that share nothing mean one of them has changed shape.
@@ -65,6 +67,36 @@ function embeddedDueDates(env: Env): Map<string, string | null> {
     }
   }
   return dates;
+}
+
+const NUMBER = /^-?[\d.,\s]+%?$/;
+const numberOrNull = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+
+/**
+ * Scores come from the data in the page, which "what-if" scores do not change. Canvas leaves a hidden grade out of it.
+ * Scores are an extra: anything unexpected leaves the grade unknown and the assignment is still read.
+ */
+function gradeReader(env: Env): (id: string, row: Element) => Grade | undefined {
+  if (!Array.isArray(env.submissions)) return () => undefined;
+  const scores = new Map<string | null, unknown>(env.submissions.map((s) => [asId(s?.assignment_id), s?.score]));
+  const points = new Map<string | null, unknown>(
+    (env.assignment_groups as { assignments: Env[] }[]).flatMap((g) => g.assignments.map((a) => [asId(a.id), a.points_possible] as const)),
+  );
+  return (id, row) => {
+    const cell = row.querySelector('.assignment_score .grade');
+    if (!cell) return undefined;
+    const hidden = !!cell.querySelector('.icon-off');
+    // A letter grade follows the score here, as in "9 (A−)". What-if scores do not change this element.
+    const letter = /\(([^()]+)\)$/.exec(text(row.querySelector('.original_score')))?.[1];
+    const shown = [...cell.childNodes].filter((n) => n.nodeType === 3).map((n) => n.nodeValue).join(' ').replace(/\s+/g, ' ').trim();
+    const whatIf = cell.classList.contains('changed') || text(row.querySelector('.student_entered_score')) !== '';
+    return {
+      score: hidden ? null : numberOrNull(scores.get(id)),
+      pointsPossible: numberOrNull(points.get(id)),
+      hidden,
+      text: hidden ? null : letter ? letter.slice(0, 100) : whatIf || shown === '' || shown === '-' || shown.length > 100 || NUMBER.test(shown) ? null : shown,
+    };
+  };
 }
 
 /** Canvas gives a time with a zone, such as 2026-12-01T23:59:59-06:00. Stored as UTC. */

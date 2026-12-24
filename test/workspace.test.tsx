@@ -3,7 +3,7 @@ import { expect, test, vi } from 'vitest';
 import { WIDGETS } from '../src/widgets';
 import { assignment, click, fill, main, open, openWidget, readGrades, saved, saveLayout, shown, until } from './app';
 
-const ALL = ['todo', 'assignments', 'courses', 'calendar', 'notes'];
+const ALL = ['todo', 'assignments', 'courses', 'calendar', 'notes', 'grades'];
 const place = (type: string, y = 0) => ({ id: type, type, x: 0, y, w: 4, h: 6, settings: {} });
 
 test('first run shows the default widgets and how to start, and saves nothing', async () => {
@@ -18,8 +18,8 @@ test('adds and removes widgets, and saves the result', async () => {
   await click('Remove Courses');
   await click('Remove Notes');
   await click('Add Courses');
-  expect(shown()).toEqual(['todo', 'assignments', 'courses', 'calendar']);
-  await until(async () => expect((await saved())?.map((w) => w.type)).toEqual(['todo', 'assignments', 'calendar', 'courses']));
+  expect(shown()).toEqual(['todo', 'assignments', 'courses', 'calendar', 'grades']);
+  await until(async () => expect((await saved())?.map((w) => w.type)).toEqual(['todo', 'assignments', 'calendar', 'grades', 'courses']));
 });
 test('an emptied workspace stays empty when reopened', async () => {
   await saveLayout([]);

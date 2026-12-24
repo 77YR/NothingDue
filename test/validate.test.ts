@@ -20,6 +20,7 @@ test.each([
   ['a non-numeric course id', () => { const m = good(); m.read.courseId = '../1'; return m; }],
   ['a bad due date', () => { const m = good(); m.read.assignments[0].dueAt = 'soon'; return m; }],
   ['a non-boolean flag', () => { const m = good(); m.read.assignments[0].status.late = 'yes'; return m; }],
+  ['a score that is not a number', () => { const m = good(); m.read.assignments[0].grade.score = '9'; return m; }],
   ['duplicate assignments', () => { const m = good(); m.read.assignments.push(m.read.assignments[0]); return m; }],
   ['an unknown failure reason', () => ({ ok: false, page: 'grades', courseId: '1', userId: '7', reason: 'x' })],
 ])('rejects %s', (_n, make) => {

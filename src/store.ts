@@ -68,7 +68,8 @@ async function write(tx: IDBTransaction, origin: string, outcome: ReadResult, no
   const next = read.assignments.map((a): AssignmentRecord => {
     const key = [...parent, a.id].join('|');
     const dueAt = a.dueAt === undefined ? knownByKey.get(key)?.dueAt : a.dueAt;
-    return { ...a, ...tracking, key, dueAt, courseId: read.courseId, gradingPeriodId: read.gradingPeriodId };
+    const grade = a.grade ?? knownByKey.get(key)?.grade;
+    return { ...a, ...tracking, key, dueAt, grade, courseId: read.courseId, gradingPeriodId: read.gradingPeriodId };
   });
   // One grading period says nothing about assignments that were read from another.
   const comparable = known.filter((r) => read.gradingPeriodId === null || r.gradingPeriodId === read.gradingPeriodId);

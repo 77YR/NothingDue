@@ -1,6 +1,6 @@
 import { dateTimeText, daysUntil, relativeDay } from '../dates';
-import { buildView, type GroupName, type ViewItem } from '../view';
-import type { Choice, WidgetProps, WidgetType, WorkspaceData } from './types';
+import { buildView, courseChoices, type GroupName, type ViewItem } from '../view';
+import type { WidgetProps, WidgetType } from './types';
 
 const FINISHED: GroupName[] = ['Done', 'No longer listed in Canvas'];
 
@@ -34,11 +34,6 @@ function Assignments({ data, settings }: WidgetProps) {
       </ul>
     </section>
   ));
-}
-
-function courseChoices({ canvas, now }: WorkspaceData): Choice[] {
-  const courses = canvas ? buildView(canvas, now).courses : [];
-  return [{ value: 'all', label: 'All courses' }, ...courses.map((c) => ({ value: c.id, label: c.name }))];
 }
 
 export const assignments: WidgetType = {

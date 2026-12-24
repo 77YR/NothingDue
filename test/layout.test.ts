@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { addWidget, applyGrid, cleanLayout, defaultLayout, removeWidget, setSetting, settingsFor } from '../src/app/layout';
+import { addWidget, applyGrid, cleanLayout, defaultLayout, nudge, removeWidget, setSetting, settingsFor } from '../src/app/layout';
 import type { Layout, PlacedWidget } from '../src/personal-store';
 import { WIDGETS } from '../src/widgets';
 import type { WidgetType } from '../src/widgets/types';
@@ -47,6 +47,42 @@ describe('addWidget', () => {
   test('goes below when the row is full', () => {
     const next = addWidget(layout(widget({ w: 10 })), type, 'n').widgets;
     expect(next.at(-1)).toEqual(widget({ id: 'n', y: 4 }));
+  });
+});
+
+describe('nudge', () => {
+  const two = layout(widget(), widget({ id: 'b', x: 4 }));
+  const box = (l: Layout, id: string) => { const { x, y, w, h } = l.widgets.find((v) => v.id === id)!; return [x, y, w, h]; };
+  const overlap = (l: Layout) => l.widgets.some((a, i) => l.widgets.slice(i + 1).some((b) =>
+    a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h));
+  test('moves one column', () => {
+    expect(box(nudge(two, 'b', { x: 1 }, type), 'b')).toEqual([5, 0, 4, 4]);
+  });
+  test('stays inside the grid', () => {
+    expect(nudge(two, 'a', { x: -1 }, type)).toEqual(two);
+    expect(nudge(two, 'a', { y: -1 }, type)).toEqual(two);
+  });
+  test('moves below and back above a neighbor', () => {
+    const stacked = layout(widget(), widget({ id: 'b', y: 4 }));
+    const down = nudge(stacked, 'a', { y: 1 }, type);
+    expect([box(down, 'b')[1], box(down, 'a')[1]]).toEqual([0, 4]);
+    const up = nudge(down, 'a', { y: -1 }, type);
+    expect([box(up, 'a')[1], box(up, 'b')[1]]).toEqual([0, 4]);
+  });
+  test('resizes within the limits, and others make room', () => {
+    const wider = nudge(two, 'a', { w: 1 }, type);
+    expect(box(wider, 'a')).toEqual([0, 0, 5, 4]);
+    expect(overlap(wider)).toBe(false);
+    expect(box(nudge(layout(widget({ w: 6, h: 3 })), 'a', { w: 1 }, type), 'a')).toEqual([0, 0, 6, 3]);
+    expect(box(nudge(layout(widget({ h: 3 })), 'a', { h: -1 }, type), 'a')).toEqual([0, 0, 4, 3]);
+  });
+  test('keeps settings and never overlaps, whatever is pressed', () => {
+    let l = layout(widget({ settings: { show: 'open' } }), widget({ id: 'b', x: 4 }), widget({ id: 'c', y: 4, w: 6 }));
+    for (const by of [{ x: 1 }, { y: 1 }, { w: 1 }, { h: 1 }, { x: -1 }, { y: 1 }, { h: -1 }, { y: -1 }]) {
+      l = nudge(l, 'a', by, type);
+      expect(overlap(l)).toBe(false);
+    }
+    expect(l.widgets[0]!.settings).toEqual({ show: 'open' });
   });
 });
 

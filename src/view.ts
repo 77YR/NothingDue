@@ -1,5 +1,6 @@
 import type { CachedData } from './store';
 import type { AssignmentRecord, SubmissionStatus } from './types';
+import type { Choice, WorkspaceData } from './widgets/types';
 
 export interface ViewItem {
   title: string;
@@ -78,6 +79,12 @@ export function buildView(data: CachedData, now: Date): View {
     };
   });
   return { groups, courses: courses.sort((a, b) => a.name.localeCompare(b.name)) };
+}
+
+/** Every listed course as a choice for a widget setting, after "All courses". */
+export function courseChoices({ canvas, now }: WorkspaceData): Choice[] {
+  const courses = canvas ? buildView(canvas, now).courses : [];
+  return [{ value: 'all', label: 'All courses' }, ...courses.map((c) => ({ value: c.id, label: c.name }))];
 }
 
 export function groupOf({ notSeenSince, status, dueAt }: AssignmentRecord, now: Date): GroupName {

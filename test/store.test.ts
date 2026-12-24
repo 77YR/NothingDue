@@ -67,6 +67,14 @@ test('an unknown due date does not replace a known one', async () => {
   await saveResult(db, O, grades([a('11', { dueAt: undefined })]), T2);
   expect((await list())[0]!.dueAt).toBe('2027-01-06T05:59:59.000Z');
 });
+test('a grade the page did not give does not replace a known one, a removed score does', async () => {
+  const grade = { score: 9, pointsPossible: 10, hidden: false, text: null };
+  await saveResult(db, O, grades([a('11', { grade })]), T1);
+  await saveResult(db, O, grades([a('11')]), T2);
+  expect((await list())[0]!.grade).toEqual(grade);
+  await saveResult(db, O, grades([a('11', { grade: { ...grade, score: null } })]), T3);
+  expect((await list())[0]!.grade!.score).toBeNull();
+});
 test('a removed due date does replace a known one', async () => {
   await saveResult(db, O, grades([a('11')]), T1);
   await saveResult(db, O, grades([a('11', { dueAt: null })]), T2);

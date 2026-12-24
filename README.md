@@ -4,10 +4,11 @@ CANVAS_URL=https://utdallas.instructure.com/
 
 A browser extension for Chrome and Firefox-based browsers. It saves the Canvas pages you open and shows
 them on a New Tab workspace of widgets you arrange yourself, including offline. The widgets are To-do,
-Assignments, Courses, Calendar and Notes.
+Assignments, Courses, Calendar, Notes and Grades.
 
 It reads two pages: Courses, and each course's classic Grades page. It makes no requests to Canvas, reads no cookies,
-and stores everything in the extension's own IndexedDB. It does not save scores or instructor comments.
+and stores everything in the extension's own IndexedDB. It saves your scores, but not course totals
+or instructor comments.
 
 ## Build and load
 
@@ -18,10 +19,24 @@ Needs Node 22.1 or later. The Canvas address is in `canvas.config.json`.
 
 - **Chrome:** open `chrome://extensions`, turn on Developer mode, choose "Load unpacked" and select `dist/chromium`.
 - **Zen or Firefox (140 or later):** open `about:debugging#/runtime/this-firefox`, choose "Load Temporary Add-on" and
-  select `dist/firefox/manifest.json`. A temporary add-on and its data are removed when the browser closes. Keeping it
-  needs a version signed by Mozilla.
+  select `dist/firefox/manifest.json`. A temporary add-on and its data are removed when the browser closes. To keep it,
+  install a signed version instead, as below.
 
 Then open your Canvas Courses page and the Grades page of each course. Open a new tab, or click the toolbar button.
+
+## Keep it in Zen or Firefox
+
+Mozilla signs the extension without listing it publicly. The upload contains the code and your Canvas address, not your data.
+
+1. For an update, first raise `version` in `package.json`. Commit, then run `npm run package:firefox` and
+   `npm run package:source`. Both files are saved in `release`.
+2. Sign in at <https://addons.mozilla.org/developers/addon/submit/distribution> with your own Mozilla account, choose
+   "On your own", and upload `canvas-done-better-<version>.zip`.
+3. When asked about source code, answer yes and upload `source-<version>.zip`, because the build bundles files.
+4. When Mozilla's email arrives, open the version in the Developer Hub and save its `.xpi` file.
+5. Remove the temporary add-on, then in `about:addons` use the gear menu, "Install Add-on From File", and pick the `.xpi`.
+
+To reproduce the build for review (any OS, Node 22.1 or later, npm): `npm ci`, then `npm run build`. The result is `dist/firefox`.
 
 ## How it fits together
 
@@ -52,5 +67,6 @@ The e2e tests use the installed Chrome and Zen (or Firefox) with throwaway profi
 - Data is as fresh as your last visit to each Grades page.
 - The newer Canvas Grades page is not supported and is reported as unreadable.
 - Exact due dates come from undocumented data inside the page. Canvas can change it at any time.
-- Being signed out is not shown as such. The list shows how old each course's data is.
+- Scores were checked against one real course. Course totals are not read, because that course hides them.
+- Being signed out is not shown as such, because the sign-in pages are outside what the extension may read. The list shows how old each course's data is.
 - Canvas mobile, observer and teacher views are not supported.

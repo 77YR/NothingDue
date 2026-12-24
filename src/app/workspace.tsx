@@ -5,7 +5,7 @@ import { WIDGETS } from '../widgets';
 import { ConfirmButton } from '../widgets/confirm-button';
 import type { Actions, WidgetType, WorkspaceData } from '../widgets/types';
 import { useWorkspaceData } from './data';
-import { addWidget, applyGrid, choicesOf, cleanLayout, COLS, MAIN, removeWidget, setSetting, settingsFor } from './layout';
+import { addWidget, applyGrid, choicesOf, cleanLayout, COLS, MAIN, nudge, removeWidget, setSetting, settingsFor } from './layout';
 
 /** Below this width the widgets stack in one column. */
 const NARROW = 800;
@@ -55,9 +55,10 @@ interface WidgetsProps {
 
 function Widgets({ layout, editing, change, data, actions }: WidgetsProps) {
   const { width, mounted, containerRef } = useContainerWidth();
-  const frame = (widget: PlacedWidget) => (
+  const frame = (widget: PlacedWidget, inGrid = false) => (
     <Frame
       widget={widget} editing={editing} data={data} actions={actions}
+      onNudge={inGrid ? (by) => change(nudge(layout, widget.id, by, typeOf(widget.type))) : undefined}
       onRemove={() => change(removeWidget(layout, widget.id))}
       onSetting={(key, value) => change(setSetting(layout, widget.id, key, value))}
     />
@@ -81,23 +82,30 @@ function Widgets({ layout, editing, change, data, actions }: WidgetsProps) {
         onDragStop={save}
         onResizeStop={save}
       >
-        {layout.widgets.map((w) => <div key={w.id}>{frame(w)}</div>)}
+        {layout.widgets.map((w) => <div key={w.id}>{frame(w, true)}</div>)}
       </GridLayout>
     );
   }
   return <div ref={containerRef} className={editing ? 'editing' : undefined}>{content}</div>;
 }
 
+type Nudge = Parameters<typeof nudge>[2];
+const ARROWS: Record<string, [move: Nudge, resize: Nudge]> = {
+  ArrowLeft: [{ x: -1 }, { w: -1 }], ArrowRight: [{ x: 1 }, { w: 1 }], ArrowUp: [{ y: -1 }, { h: -1 }], ArrowDown: [{ y: 1 }, { h: 1 }],
+};
+
 interface FrameProps {
   widget: PlacedWidget;
   editing: boolean;
   data: WorkspaceData;
   actions: Actions;
+  /** Left out where widgets cannot be arranged. */
+  onNudge: ((by: Nudge) => void) | undefined;
   onRemove(): void;
   onSetting(key: string, value: string): void;
 }
 
-function Frame({ widget, editing, data, actions, onRemove, onSetting }: FrameProps) {
+function Frame({ widget, editing, data, actions, onNudge, onRemove, onSetting }: FrameProps) {
   const type = typeOf(widget.type);
   const name = type?.name ?? 'Unknown widget';
   const settings = type ? settingsFor(widget, type, data) : {};
@@ -105,6 +113,20 @@ function Frame({ widget, editing, data, actions, onRemove, onSetting }: FramePro
     <article className="widget" data-widget={widget.type}>
       <div className="widget-bar">
         <h2>{name}</h2>
+        {editing && onNudge && (
+          <button
+            type="button" className="move" aria-label={`Move ${name}`}
+            title="Arrow keys move, Shift and arrow keys resize"
+            onKeyDown={(e) => {
+              const arrow = ARROWS[e.key];
+              if (!arrow) return;
+              e.preventDefault();
+              onNudge(arrow[e.shiftKey ? 1 : 0]);
+            }}
+          >
+            ✥
+          </button>
+        )}
         {editing && <button type="button" aria-label={`Remove ${name}`} onClick={onRemove}>Remove</button>}
       </div>
       {editing && type && type.options.length > 0 && (
