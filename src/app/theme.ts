@@ -2,18 +2,19 @@ import { useEffect, useState } from 'react';
 
 /** Colors for each are in newtab.css. */
 export const THEMES = [
-  { value: 'system', label: 'Match my computer' },
-  { value: 'sage-light', label: 'Sage & Paper, light' },
-  { value: 'sage-dark', label: 'Sage & Paper, dark' },
-  { value: 'pine', label: 'Deep Pine & Slate' },
-  { value: 'mocha', label: 'Warm Mocha' },
-  { value: 'midnight', label: 'Collegiate Midnight' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+  { value: 'pine', label: 'Deep Pine' },
+  { value: 'midnight', label: 'Midnight Blue' },
+  { value: 'mocha', label: 'Mocha' },
 ];
 
 const KEY = 'theme';
+/** Until the student chooses, light or dark as the computer is set. */
 const read = () => {
-  const saved = localStorage.getItem(KEY);
-  return THEMES.some((t) => t.value === saved) ? saved! : 'system';
+  const saved = localStorage.getItem(KEY)?.replace('sage-', ''); // The first names were sage-light and sage-dark.
+  if (THEMES.some((t) => t.value === saved)) return saved!;
+  return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 };
 const show = (theme: string) => { document.documentElement.dataset.theme = theme; };
 

@@ -6,16 +6,17 @@ import { ConfirmButton } from '../widgets/confirm-button';
 import type { Actions, WidgetType, WorkspaceData } from '../widgets/types';
 import { useWorkspaceData } from './data';
 import {
-  addWidget, arrange, choicesOf, cleanLayout, colsFor, defaultLayout, GAP, MAIN, nudge, removeWidget, ROW, setSetting, settingsFor,
+  addWidget, arrange, cleanLayout, colsFor, defaultLayout, GAP, MAIN, nudge, removeWidget, ROW, setSetting, settingsFor,
   withArrangement, type Position,
 } from './layout';
 import { Popover } from './popover';
-import { THEMES, useTheme } from './theme';
+import { useTheme } from './theme';
+import { WidgetFields } from './widget-fields';
 
 export function App() {
-  const { loaded, error, actions, clearCanvas } = useWorkspaceData();
+  const { loaded, error, actions } = useWorkspaceData();
   const now = useNow();
-  const [theme, setTheme] = useTheme();
+  useTheme();
   const [added, setAdded] = useState<string | null>(null);
   if (!loaded) return error && <p role="alert">{error}</p>;
 
@@ -51,17 +52,7 @@ export function App() {
             label="Reset to default layout" confirm="Click again to reset" onConfirm={() => change(defaultLayout())}
           />
         </Popover>
-        <Popover id="settings" label="Settings">
-          <label className="field">
-            Theme
-            <select value={theme} onChange={(e) => setTheme(e.target.value)}>
-              {THEMES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-            </select>
-          </label>
-          {loaded.canvas && (
-            <ConfirmButton id="clear" label="Clear Canvas data" confirm="Click again to clear" onConfirm={clearCanvas} />
-          )}
-        </Popover>
+        <a id="settings" className="button" href="settings.html">Settings</a>
       </header>
       {error && <p role="alert">{error}</p>}
       {!loaded.canvas && (
@@ -110,7 +101,7 @@ function Widgets({ layout, change, data, actions, added }: WidgetsProps) {
   return (
     <div
       ref={containerRef} className={dragging || resizing ? 'workspace arranging' : 'workspace'}
-      style={{ '--step': `${step}px`, '--gap': `${GAP}px` } as CSSProperties}
+      style={{ '--step': `${step}px`, '--gap': `${GAP}px`, '--row': `${ROW}px` } as CSSProperties}
     >
       {mounted && (
         <GridLayout
@@ -162,7 +153,6 @@ function Frame({ widget, data, actions, position, resizing, onNudge, onRemove, o
   const type = typeOf(widget.type);
   const name = type?.name ?? 'Unknown widget';
   const settings = type ? settingsFor(widget, type, data) : {};
-  const inMenu = type?.options.filter((o) => !o.inWidget) ?? [];
   const onKeyDown = (e: KeyboardEvent) => {
     const arrow = ARROWS[e.key];
     if (!arrow) return;
@@ -180,19 +170,14 @@ function Frame({ widget, data, actions, position, resizing, onNudge, onRemove, o
         </button>
         <h2>{name}</h2>
         <span className="no-drag">
-          <Popover label="⋮" name={`${name} options`} buttonClass="icon">
-            {inMenu.map((option) => (
-              <label key={option.key} className="field">
-                {option.label}
-                <select value={settings[option.key]} onChange={(e) => onSetting(option.key, e.target.value)}>
-                  {choicesOf(option, data).map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-                </select>
-              </label>
-            ))}
-            <Stepper label="Width" value={position.w} min={position.minW} max={position.maxW} onStep={(w) => onNudge({ w })} />
-            <Stepper label="Height" value={position.h} min={position.minH} max={position.maxH} onStep={(h) => onNudge({ h })} />
-            <button type="button" aria-label={`Remove ${name}`} onClick={onRemove}>Remove widget</button>
-          </Popover>
+          {type?.menuOnSettingsPage ? (
+            <a className="button icon" href={`settings.html#${encodeURIComponent(widget.id)}`} aria-label={`${name} settings`} title={`${name} settings`}>⋮</a>
+          ) : <Popover label="⋮" name={`${name} options`} buttonClass="icon">
+            <WidgetFields
+              widget={widget} type={type} data={data} position={position}
+              onNudge={onNudge} onRemove={onRemove} onSetting={onSetting}
+            />
+          </Popover>}
         </span>
       </div>
       <div className="widget-body">
@@ -207,19 +192,6 @@ function Frame({ widget, data, actions, position, resizing, onNudge, onRemove, o
         </output>
       )}
     </article>
-  );
-}
-
-function Stepper({ label, value, min, max, onStep }: { label: string; value: number; min: number; max: number; onStep(by: number): void }) {
-  return (
-    <div className="field">
-      {label}
-      <span className="stepper">
-        <button type="button" aria-label={`Decrease ${label.toLowerCase()}`} disabled={value <= min} onClick={() => onStep(-1)}>−</button>
-        <output>{value}</output>
-        <button type="button" aria-label={`Increase ${label.toLowerCase()}`} disabled={value >= max} onClick={() => onStep(1)}>+</button>
-      </span>
-    </div>
   );
 }
 

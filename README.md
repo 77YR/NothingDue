@@ -29,7 +29,8 @@ Then open your Canvas Courses page and the Grades page of each course. Open a ne
 - **Move:** drag a widget by its title bar.
 - **Resize:** drag its right edge, bottom edge or bottom right corner, or use the width and height buttons in its ⋮ menu.
 - **Keyboard:** focus the dots beside the title. Arrow keys move the widget, Shift and arrow keys resize it.
-- **Add or reset:** "Add widgets". To remove a widget, use its ⋮ menu. "Settings" has the color themes.
+- **Add or reset:** "Add widgets". To remove a widget, use its ⋮ menu. "Settings" opens a page with
+  the color themes, every widget's settings and "Clear Canvas data". The Grades ⋮ button goes straight to its part of that page.
 
 Wide windows have 12 columns, windows under about 1000 pixels have 6, and very narrow ones have 1. Each remembers its own arrangement.
 
@@ -69,8 +70,8 @@ its saving to `src/store.ts`, and its address to `content_scripts` in `build.mjs
     npm run e2e:firefox
 
 The e2e tests use the installed Chrome and Zen (or Firefox) with throwaway profiles and mock pages. Set `CHROME_PATH` or
-`FIREFOX_PATH` to use another browser. `e2e/layout.mjs` moves and resizes widgets in the last
-`npm run build`, served from a local address, because extension pages cannot be reached in Firefox. Starting Zen this way installs an update it has already downloaded.
+`FIREFOX_PATH` to use another browser. `e2e/layout.mjs` moves and resizes widgets in pages
+served from a local address, because extension pages cannot be reached in Firefox. Starting Zen this way installs an update it has already downloaded.
 
 ## Known limits
 

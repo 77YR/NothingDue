@@ -157,7 +157,7 @@ export const todo: WidgetType = {
   type: 'todo',
   name: 'To-do',
   description: 'Your own tasks and Canvas assignments in one list.',
-  size: { w: 6, h: 2, minW: 4, minH: 1, maxW: 12, maxH: 4 },
+  size: { w: 6, h: 4, minW: 4, minH: 2, maxW: 12, maxH: 8 },
   options: [
     {
       key: 'source', label: 'Show', default: 'all',

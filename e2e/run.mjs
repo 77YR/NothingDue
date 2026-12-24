@@ -36,15 +36,17 @@ chrome.tabs.onUpdated.addListener(async (id, change, tab) => {
   await chrome.tabs.remove(own.map((t) => t.id));
   chrome.tabs.create({ url: chrome.runtime.getURL('newtab.html') });
 });`);
-  appendFileSync(join(ext, 'newtab.js'), `
+  for (const script of ['newtab.js', 'settings.js']) appendFileSync(join(ext, script), `
 const main = document.querySelector('main');
 const report = () => fetch('${BASE}/report', { method: 'POST', body: main.innerText });
 new MutationObserver(report).observe(main, { childList: true, subtree: true, characterData: true });
 (async () => {
   for (;;) {
     const selector = await (await fetch('${BASE}/next-click')).text();
-    document.querySelector(selector).click();
+    const target = document.querySelector(selector);
+    if (!target.matches('a')) target.click();
     await fetch('${BASE}/clicked');
+    if (target.matches('a')) return target.click(); // Leaves the page, so it comes last.
   }
 })();`);
 }
@@ -311,11 +313,25 @@ try {
     assert.equal(await tab.page.$eval('[data-widget=notes] textarea', (e) => e.value), 'Room 2.410');
   });
   await step('clear removes the Canvas data and leaves personal data', async () => {
-    await tab.click('#settings');
+    const go = async (selector, next) => {
+      await tab.click(selector);
+      if (firefox) return shows(tab, next);
+      await tab.page.waitForFunction((text) => document.querySelector('main')?.innerText.includes(text), {}, next);
+    };
+    await go('#settings', 'Clear Canvas data');
     await tab.click('#clear');
     await tab.click('#clear');
     await shows(tab, 'Nothing read yet');
+    await go('a[href="newtab.html"]', 'Open your Canvas Courses page');
     if (!firefox) await shows(tab, 'Buy lab coat');
+  });
+  if (!firefox) await step("Settings opens from Chrome's own New Tab page", async () => {
+    const p = await browser.newPage();
+    await p.goto('chrome://newtab');
+    await p.waitForSelector('#settings');
+    await p.click('#settings');
+    await p.waitForFunction(() => document.querySelector('h1')?.textContent === 'Settings');
+    await p.close();
   });
   if (!firefox) await step('opens quickly with 500 assignments', async () => {
     canvasUp = true;

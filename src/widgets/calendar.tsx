@@ -106,7 +106,7 @@ export const calendar: WidgetType = {
   type: 'calendar',
   name: 'Calendar',
   description: 'Deadlines and your dated tasks, by two weeks or month.',
-  size: { w: 8, h: 2, minW: 4, minH: 2, maxW: 12, maxH: 4 },
+  size: { w: 8, h: 4, minW: 4, minH: 4, maxW: 12, maxH: 8 },
   options: [
     { key: 'view', label: 'View', default: '2weeks', choices: VIEWS, inWidget: true },
     {

@@ -54,7 +54,7 @@ export const assignments: WidgetType = {
   type: 'assignments',
   name: 'Assignments',
   description: 'Canvas assignments by due date.',
-  size: { w: 6, h: 2, minW: 3, minH: 1, maxW: 12, maxH: 4 },
+  size: { w: 6, h: 4, minW: 3, minH: 2, maxW: 12, maxH: 8 },
   options: [
     { key: 'course', label: 'Course', choices: courseChoices, default: 'all' },
     {

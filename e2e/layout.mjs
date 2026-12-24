@@ -1,7 +1,8 @@
 // Moves and resizes widgets with a real mouse. Puppeteer cannot look into extension pages in Firefox, so this serves the
-// built New Tab page from a local address with sample data. Needs `npm run build` first.
+// built pages from a local address with sample data. Builds into a temporary folder.
 // Usage: node e2e/layout.mjs chromium|firefox     SCREENSHOTS=folder saves pictures.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
@@ -16,6 +17,9 @@ const PORT = firefox ? 8161 : 8162;
 const TYPES = { '.css': 'text/css', '.js': 'text/javascript', '.html': 'text/html', '.woff2': 'font/woff2' };
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
+const dist = mkdtempSync(join(tmpdir(), 'layout-ext-'));
+execFileSync('node', ['build.mjs'], { env: { ...process.env, OUT_DIR: dist } });
+
 const sample = (await build({
   stdin: { contents: SAMPLE(), resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'iife', globalName: 'sample',
 })).outputFiles[0].text;
@@ -24,8 +28,8 @@ const server = http.createServer((req, res) => {
   const file = req.url === '/' ? 'newtab.html' : req.url.slice(1);
   if (file === 'sample') return res.writeHead(200, { 'content-type': 'text/html' }).end('<!doctype html>');
   try {
-    let body = readFileSync(join('dist/firefox', file));
-    if (file === 'newtab.html') {
+    let body = readFileSync(join(dist, 'firefox', file));
+    if (extname(file) === '.html') {
       body = body.toString().replace('<script', '<script>window.chrome = { permissions: { contains: async () => true } }</script><script');
     }
     res.writeHead(200, { 'content-type': TYPES[extname(file)] }).end(body);
@@ -126,6 +130,50 @@ try {
     await page.keyboard.press('Escape');
     before = after;
   });
+  await step('widget menus keep their fields inside, with long course names', async () => {
+    await page.evaluate(() => document.querySelector('[data-widget=assignments]').scrollIntoView({ block: 'center' }));
+    await page.click('[aria-label="Assignments options"]');
+    await pause(250);
+    await shot('assignments-menu');
+    const { panel, fields, scroll } = await page.$eval(`${item('assignments')} .panel`, (e) => ({
+      panel: e.getBoundingClientRect().toJSON(), scroll: e.scrollWidth - e.clientWidth,
+      fields: [...e.querySelectorAll('select, button')].map((f) => f.getBoundingClientRect().toJSON()),
+    }));
+    await page.keyboard.press('Escape');
+    assert.ok(scroll <= 0 && fields.every((f) => f.left >= panel.left && f.right <= panel.right), `sticks out: ${JSON.stringify({ panel, fields })}`);
+    await page.evaluate(() => scrollTo(0, 0));
+  });
+  await step('cells shown while arranging are about square and line up with the widgets', async () => {
+    const { x, y } = await (await page.$('[data-widget=notes] .widget-bar h2')).boundingBox();
+    await page.mouse.move(x + 5, y + 5);
+    await page.mouse.down();
+    await page.mouse.move(x + 25, y + 5, { steps: 5 });
+    const cell = await page.$eval('.workspace.arranging', (e) => {
+      const [column, row] = getComputedStyle(e).backgroundSize.split(', ');
+      return [parseFloat(column), parseFloat(row.split(' ')[1])];
+    });
+    await shot('cells');
+    await page.keyboard.press('Escape');
+    await page.mouse.move(x + 5, y + 5);
+    await page.mouse.up();
+    assert.ok(cell[0] / cell[1] > 0.8 && cell[0] / cell[1] < 1.25, `cells are ${cell}`);
+    before = await settled();
+    assert.ok(Object.values(before).every((b) => Math.abs((b[3] + 20) / cell[1] - Math.round((b[3] + 20) / cell[1])) < 0.02), 'rows do not line up');
+  });
+  await step('the Grades menu opens its settings, and a change there shows on the workspace', async () => {
+    await page.click('[aria-label="Grades settings"]');
+    await page.waitForSelector('[data-settings=grades]');
+    await pause(300);
+    await shot('settings');
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.settings), 'grades');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the page scrolls sideways');
+    await page.select('[data-settings=grades] select', '4');
+    await page.click('a[href="newtab.html"]');
+    await page.waitForSelector('.react-grid-item');
+    await settled();
+    const text = await page.$eval('[data-widget=grades] .widget-body', (e) => e.innerText);
+    assert.ok(text.includes('World History') && !text.includes('Organic'), text);
+  });
   await step('a narrow window has its own arrangement', async () => {
     await width(760);
     const narrow = await settled();
@@ -158,7 +206,7 @@ try {
     await pause(300);
     await shot('add');
     await page.keyboard.press('Escape');
-    for (const theme of ['sage-light', 'sage-dark', 'pine', 'mocha', 'midnight']) {
+    for (const theme of ['light', 'dark', 'pine', 'midnight', 'mocha']) {
       await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
       await pause(200);
       await shot(theme);
@@ -180,7 +228,7 @@ function SAMPLE() {
     import { openPersonal, put } from './src/personal-store';
     const at = (days, hour = 23, minute = 59) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(hour, minute, 0, 0); return d.toISOString(); };
     const status = (over = {}) => ({ submitted: false, state: 'unsubmitted', late: false, missing: false, excused: false, ...over });
-    const names = ['Linear Algebra', 'Computer Architecture', 'Organic Chemistry', 'World History'];
+    const names = ['Linear Algebra and Matrix Methods for Students of Engineering and Science, Section 1, Spring', 'Computer Architecture', 'Organic Chemistry', 'World History'];
     const work = [
       [['Problem Set 9', 1], ['Quiz 7', -2, { submitted: true }], ['Problem Set 10', 8], ['Final review', 11]],
       [['Lab 4 report', -1], ['Cache simulator', 3], ['Pipeline homework', 6]],

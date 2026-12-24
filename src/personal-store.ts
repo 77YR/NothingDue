@@ -53,8 +53,8 @@ export interface PlacedWidget extends Box {
 
 export interface Layout {
   id: string;
-  /** Missing in layouts saved with the first, smaller rows. */
-  grid?: 2;
+  /** Which row height the places are for. See `cleanLayout`. */
+  grid?: 2 | 3;
   /** Placed on 12 columns. */
   widgets: PlacedWidget[];
   /** Places by widget id for windows with 6 columns or 1, once the student has arranged one. */

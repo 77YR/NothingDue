@@ -33,7 +33,7 @@ export const courses: WidgetType = {
   type: 'courses',
   name: 'Courses',
   description: 'Your courses, their next deadline and links.',
-  size: { w: 8, h: 2, minW: 3, minH: 1, maxW: 12, maxH: 4 },
+  size: { w: 8, h: 4, minW: 3, minH: 2, maxW: 12, maxH: 8 },
   options: [
     { key: 'view', label: 'Show as', default: 'cards', choices: [{ value: 'cards', label: 'Cards' }, { value: 'list', label: 'List' }] },
   ],

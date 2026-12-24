@@ -12,8 +12,8 @@ const type: WidgetType = {
 };
 const data = { canvas: null, personal: { tasks: [], marks: [], notes: [], layouts: [] }, now: new Date() };
 const widget = (over: Partial<PlacedWidget> = {}): PlacedWidget => ({ id: 'a', type: 'demo', x: 0, y: 0, w: 4, h: 4, settings: {}, ...over });
-const layout = (...widgets: PlacedWidget[]): Layout => ({ id: 'main', grid: 2, widgets });
-const clean = (...widgets: unknown[]) => cleanLayout({ id: 'main', grid: 2, widgets }, [type]).widgets;
+const layout = (...widgets: PlacedWidget[]): Layout => ({ id: 'main', grid: 3, widgets });
+const clean = (...widgets: unknown[]) => cleanLayout({ id: 'main', grid: 3, widgets }, [type]).widgets;
 
 describe('cleanLayout', () => {
   test('uses the default layout when nothing usable is saved', () => {
@@ -92,10 +92,21 @@ test('a layout saved with the first, smaller rows keeps its columns and about it
   ] };
   const next = cleanLayout(old, WIDGETS);
   expect(next.widgets).toEqual([
-    { id: 'todo', type: 'todo', x: 0, y: 0, w: 5, h: 3, settings: { a: 'b' } },
-    { id: 'calendar', type: 'calendar', x: 0, y: 3, w: 7, h: 3, settings: {} },
+    { id: 'todo', type: 'todo', x: 0, y: 0, w: 5, h: 5, settings: { a: 'b' } },
+    { id: 'calendar', type: 'calendar', x: 0, y: 5, w: 7, h: 6, settings: {} },
+    { id: 'grades', type: 'grades', x: 5, y: 0, w: 4, h: 4, settings: {} },
   ]);
   expect(cleanLayout(next, WIDGETS)).toEqual(next);
+});
+
+test('a layout saved with taller rows looks the same, and gets Grades once', () => {
+  const courses = { id: 'c', type: 'courses', x: 0, y: 0, w: 8, h: 2, settings: {} };
+  const old = { id: 'main', grid: 2, widgets: [courses], narrow: { 6: { c: { x: 0, y: 1, w: 6, h: 1 } } } };
+  const next = cleanLayout(old, WIDGETS);
+  expect(next.widgets).toEqual([{ ...courses, h: 4 }, { id: 'grades', type: 'grades', x: 8, y: 0, w: 4, h: 4, settings: {} }]);
+  expect(next.narrow).toEqual({ 6: { c: { x: 0, y: 2, w: 6, h: 2 } } });
+  const without = removeWidget(next, 'grades');
+  expect(cleanLayout(without, WIDGETS)).toEqual(without);
 });
 
 describe('nudge', () => {

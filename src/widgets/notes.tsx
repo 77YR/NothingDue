@@ -91,7 +91,7 @@ export const notes: WidgetType = {
   type: 'notes',
   name: 'Notes',
   description: 'Notes that save themselves.',
-  size: { w: 4, h: 2, minW: 3, minH: 1, maxW: 8, maxH: 4 },
+  size: { w: 4, h: 4, minW: 3, minH: 2, maxW: 8, maxH: 8 },
   options: [],
   View: Notes,
 };

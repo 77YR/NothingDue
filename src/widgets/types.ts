@@ -44,6 +44,8 @@ export interface WidgetType {
   name: string;
   /** One line for the list of widgets to add. */
   description: string;
+  /** The ⋮ button opens the widget's part of the Settings page in place of a menu. */
+  menuOnSettingsPage?: boolean;
   /** In columns and rows. The grid has 12 columns in a wide window. */
   size: { w: number; h: number; minW: number; minH: number; maxW: number; maxH: number };
   options: WidgetOption[];

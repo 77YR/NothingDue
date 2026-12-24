@@ -1,8 +1,9 @@
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
-import { act } from 'react';
+import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, vi } from 'vitest';
+import { Settings } from '../src/app/settings';
 import { App } from '../src/app/workspace';
 import { loadPersonal, openPersonal, put, type Layout, type PersonalData, type PersonalStore } from '../src/personal-store';
 import { openStore, saveResult } from '../src/store';
@@ -30,11 +31,13 @@ export const until = (check: () => void | Promise<void>) => vi.waitFor(async () 
   await act(async () => new Promise((r) => setTimeout(r, 5)));
   await check();
 }, { interval: 5 });
-export const open = async () => {
+const show = async (page: ReactNode) => {
   root = createRoot(main);
-  await act(async () => root!.render(<App />));
+  await act(async () => root!.render(page));
   await until(() => expect(main.querySelector('h1')).not.toBeNull());
 };
+export const open = () => show(<App />);
+export const openSettings = () => show(<Settings />);
 export const click = (label: string) => act(async () => {
   const button = [...main.querySelectorAll<HTMLElement>('button, [type=checkbox]')].find((b) => (b.ariaLabel ?? b.getAttribute('aria-label') ?? b.textContent) === label);
   if (!button) throw new Error(`No button "${label}"`);
@@ -49,13 +52,13 @@ export const saved = async () => {
 };
 export const saveLayout = async (widgets: Layout['widgets']) => {
   const db = await openPersonal();
-  await put(db, 'layouts', { id: 'main', grid: 2, widgets });
+  await put(db, 'layouts', { id: 'main', grid: 3, widgets });
   db.close();
 };
 
 /** Opens the page with only this widget on it. */
 export const openWidget = async (type: string, settings: Record<string, string> = {}) => {
-  await saveLayout([{ id: type, type, x: 0, y: 0, w: 6, h: 2, settings }]);
+  await saveLayout([{ id: type, type, x: 0, y: 0, w: 6, h: 4, settings }]);
   await open();
 };
 export const personal = async () => {

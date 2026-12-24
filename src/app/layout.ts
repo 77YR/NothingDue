@@ -3,8 +3,8 @@ import type { Box, Layout, PlacedWidget } from '../personal-store';
 import type { Choice, WidgetOption, WidgetType, WorkspaceData } from '../widgets/types';
 
 export const MAIN = 'main';
-/** Pixels. A widget is a whole number of rows tall, with a gap between widgets. */
-export const ROW = 192;
+/** Pixels. In a window of about 1300 pixels a cell is then about square. */
+export const ROW = 86;
 export const GAP = 20;
 
 /** How many columns fit. The layout is saved for 12. Fewer columns start from it and can be arranged on their own. */
@@ -22,19 +22,19 @@ export interface Position extends Box {
 
 export const defaultLayout = (): Layout => ({
   id: MAIN,
-  grid: 2,
+  grid: 3,
   widgets: [
-    { id: 'calendar', type: 'calendar', x: 0, y: 0, w: 8, h: 2, settings: {} },
-    { id: 'notes', type: 'notes', x: 8, y: 0, w: 4, h: 2, settings: {} },
-    { id: 'todo', type: 'todo', x: 0, y: 2, w: 6, h: 2, settings: {} },
-    { id: 'assignments', type: 'assignments', x: 6, y: 2, w: 6, h: 2, settings: {} },
-    { id: 'courses', type: 'courses', x: 0, y: 4, w: 8, h: 2, settings: {} },
-    { id: 'grades', type: 'grades', x: 8, y: 4, w: 4, h: 2, settings: {} },
+    { id: 'calendar', type: 'calendar', x: 0, y: 0, w: 8, h: 4, settings: {} },
+    { id: 'notes', type: 'notes', x: 8, y: 0, w: 4, h: 4, settings: {} },
+    { id: 'todo', type: 'todo', x: 0, y: 4, w: 6, h: 4, settings: {} },
+    { id: 'assignments', type: 'assignments', x: 6, y: 4, w: 6, h: 4, settings: {} },
+    { id: 'courses', type: 'courses', x: 0, y: 8, w: 8, h: 4, settings: {} },
+    { id: 'grades', type: 'grades', x: 8, y: 8, w: 4, h: 4, settings: {} },
   ],
 });
 
-/** Rows were 44 pixels apart before `grid` was saved. */
-const fromSmallRows = (n: number) => (n * 44) / (ROW + GAP);
+/** Pixels from one row to the next in earlier versions of the grid. */
+const oldStep = (grid: unknown) => (grid === 3 ? ROW + GAP : grid === 2 ? 212 : 44);
 
 /**
  * Makes a saved layout safe to show. Malformed widgets are dropped and sizes are limited. A widget of an unknown type
@@ -43,21 +43,26 @@ const fromSmallRows = (n: number) => (n * 44) / (ROW + GAP);
 export function cleanLayout(saved: unknown, types: WidgetType[]): Layout {
   const { widgets: list, grid, narrow } = (saved ?? {}) as Partial<Layout>;
   if (!Array.isArray(list)) return defaultLayout();
+  const scale = oldStep(grid) / (ROW + GAP);
+  const inRows = ({ x, y, w, h }: Box): Box => ({ x, y: y * scale, w, h: h * scale });
   const seen = new Set<string>();
   const widgets: PlacedWidget[] = [];
   for (const item of list as unknown[]) {
     const { id, type, settings, ...box } = (item ?? {}) as PlacedWidget;
     if (typeof id !== 'string' || typeof type !== 'string' || seen.has(id) || !isBox(box)) continue;
     seen.add(id);
-    const { x, w } = box;
-    const [y, h] = grid === 2 ? [box.y, box.h] : [fromSmallRows(box.y), fromSmallRows(box.h)];
     const limits = limitsOf(types.find((t) => t.type === type), 12);
-    widgets.push({ id, type, ...fit({ x, y, w, h }, limits, 12), settings: typeof settings === 'object' && settings !== null ? settings : {} });
+    widgets.push({ id, type, ...fit(inRows(box), limits, 12), settings: typeof settings === 'object' && settings !== null ? settings : {} });
   }
-  const layout: Layout = { id: MAIN, grid: 2, widgets };
+  // Grades came after the first layouts were saved, so those get it once.
+  const grades = types.find((t) => t.type === 'grades');
+  if (grid !== 3 && grades && !seen.has('grades') && !widgets.some((w) => w.type === 'grades')) {
+    widgets.push(...addWidget({ id: MAIN, widgets }, grades, 'grades').widgets.slice(-1));
+  }
+  const layout: Layout = { id: MAIN, grid: 3, widgets };
   for (const cols of [6, 1] as const) {
     const boxes = Object.entries(narrow?.[cols] ?? {}).filter(([id, box]) => seen.has(id) && isBox(box));
-    if (boxes.length > 0) layout.narrow = { ...layout.narrow, [cols]: Object.fromEntries(boxes) };
+    if (boxes.length > 0) layout.narrow = { ...layout.narrow, [cols]: Object.fromEntries(boxes.map(([id, box]) => [id, inRows(box)])) };
   }
   // Limits and older layouts can leave widgets on top of each other.
   return withArrangement(layout, 12, arrange(layout, 12, types));
@@ -136,7 +141,7 @@ export function settingsFor(widget: PlacedWidget, type: WidgetType, data: Worksp
 type Limits = Pick<Position, 'minW' | 'minH' | 'maxW' | 'maxH'>;
 
 function limitsOf(type: WidgetType | undefined, cols: Cols): Limits {
-  const { minW, minH, maxW, maxH } = type?.size ?? { minW: 1, minH: 1, maxW: 12, maxH: 4 };
+  const { minW, minH, maxW, maxH } = type?.size ?? { minW: 1, minH: 1, maxW: 12, maxH: 8 };
   return { minW: Math.min(minW, cols), minH, maxW: Math.min(maxW, cols), maxH };
 }
 

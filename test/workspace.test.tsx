@@ -4,7 +4,7 @@ import { WIDGETS } from '../src/widgets';
 import { assignment, click, fill, main, open, openWidget, personal, readGrades, saved, saveLayout, shown, until } from './app';
 
 const ALL = ['calendar', 'notes', 'todo', 'assignments', 'courses', 'grades'];
-const place = (type: string, y = 0) => ({ id: type, type, x: 0, y, w: 4, h: 2, settings: {} });
+const place = (type: string, y = 0) => ({ id: type, type, x: 0, y, w: 4, h: 4, settings: {} });
 
 test('first run shows the default widgets and how to start, and saves nothing', async () => {
   await open();
@@ -25,11 +25,10 @@ test('changes a size from the widget menu, within its limits', async () => {
   const button = (name: string) => main.querySelector<HTMLButtonElement>(`[aria-label="${name}"]`)!;
   expect(button('Decrease width').disabled).toBe(true); // The test page has one column.
   expect(button('Increase width').disabled).toBe(true);
-  await click('Increase height');
-  await click('Increase height');
+  for (let i = 0; i < 4; i++) await click('Increase height');
   expect(button('Increase height').disabled).toBe(true);
-  await until(async () => expect((await personal()).layouts[0]?.narrow?.[1]?.notes).toMatchObject({ w: 1, h: 4 }));
-  expect((await saved())?.[0]).toMatchObject({ w: 6, h: 2 });
+  await until(async () => expect((await personal()).layouts[0]?.narrow?.[1]?.notes).toMatchObject({ w: 1, h: 8 }));
+  expect((await saved())?.[0]).toMatchObject({ w: 6, h: 4 });
 });
 test('resetting the layout asks first and puts the default widgets back', async () => {
   await saveLayout([place('courses')]);
@@ -38,13 +37,6 @@ test('resetting the layout asks first and puts the default widgets back', async 
   expect(shown()).toEqual(['courses']);
   await click('Click again to reset');
   await until(() => expect(shown().sort()).toEqual([...ALL].sort()));
-});
-test('the chosen theme is used and remembered', async () => {
-  await open();
-  await fill('Theme', 'mocha');
-  expect(document.documentElement.dataset.theme).toBe('mocha');
-  expect(localStorage.getItem('theme')).toBe('mocha');
-  localStorage.clear();
 });
 test('an emptied workspace stays empty when reopened', async () => {
   await saveLayout([]);
@@ -65,6 +57,10 @@ test('goes in reading order and shows a widget of an unknown type', async () => 
   await open();
   expect(shown()).toEqual(['courses', 'later']);
   expect(main.textContent).toContain('does not have this widget');
+});
+test('the Grades menu opens its part of the Settings page', async () => {
+  await openWidget('grades');
+  expect(main.querySelector('[aria-label="Grades settings"]')?.getAttribute('href')).toBe('settings.html#grades');
 });
 test('one crashing widget does not take down the others', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
