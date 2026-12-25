@@ -1,12 +1,11 @@
 {
   "name": "nothing-due",
   "private": true,
-  "version": "0.7.0",
+  "version": "0.8.0",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "package:firefox": "npm run build && npx --yes web-ext build --source-dir dist/firefox --artifacts-dir release --overwrite-dest --filename nothing-due-{version}.zip",
-    "package:source": "node -e \"const v=require('./package.json').version;require('child_process').execFileSync('git',['-c','core.autocrlf=false','archive','-o','release/source-'+v+'.zip','HEAD','src','build.mjs','canvas.config.json','package.json','package-lock.json','tsconfig.json','README.md'])\"",
+    "release": "npm run build && node release.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e:chromium": "node e2e/run.mjs chromium && node e2e/layout.mjs chromium",

@@ -10,6 +10,9 @@ if (!url || (url.protocol !== 'https:' && !local)) {
   process.exit(1);
 }
 
+/** Where releases are. An installed copy keeps the address it was signed with, so a later change does not reach it. */
+const REPOSITORY = 'https://github.com/77YR/NothingDue';
+
 // Match patterns cannot carry a port, so the background script also checks the exact origin.
 const site = `${url.protocol}//${url.hostname}`;
 const { version } = JSON.parse(await readFile('package.json', 'utf8'));
@@ -18,13 +21,15 @@ const common = {
   manifest_version: 3,
   name: 'Nothing Due',
   version,
-  description: 'Your deadlines, grades and tasks in one place. Saves the Canvas pages you open, on this device only.',
+  description: 'Your deadlines, grades and tasks in one place. Reads your Canvas courses and grades, and saves them on this device only.',
   // Keeps the browser from evicting saved notes and tasks when the disk is nearly full.
-  permissions: ['unlimitedStorage'],
+  // `storage` keeps how the last sync went. Neither makes the browser ask anything.
+  permissions: ['unlimitedStorage', 'storage'],
   action: { default_title: 'Open your workspace' },
   options_ui: { page: 'settings.html', open_in_tab: true },
   content_scripts: [
-    { matches: [`${site}/courses`, `${site}/courses?*`, `${site}/courses/*/grades*`], js: ['content.js'] },
+    // Every page, to notice a sign-in wherever Canvas leads after it. Only Courses and Grades pages are read.
+    { matches: [`${site}/*`], js: ['content.js'] },
   ],
 };
 
@@ -45,6 +50,8 @@ const targets = {
           // The app's first name. A new ID would be a new add-on without the saved data.
           id: 'canvas-done-better@local',
           strict_min_version: '140.0',
+          // Installed copies look here for a new version. `npm run release` makes the file.
+          update_url: `${REPOSITORY}/releases/latest/download/updates.json`,
           data_collection_permissions: { required: ['none'] },
         },
       },

@@ -23,3 +23,6 @@ export function asId(value: unknown): string | null {
 }
 
 export const text = (element: Element | null | undefined) => (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+/** The id of the student who is signed in, or null, as on a sign-in page. */
+export const signedInAs = (doc: Document) => asId(embeddedData(doc)?.current_user_id);

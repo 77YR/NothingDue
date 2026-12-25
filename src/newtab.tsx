@@ -1,4 +1,5 @@
 import { createRoot } from 'react-dom/client';
+import { showSyncButton } from './app/sync-button';
 import { showSavedTheme } from './app/theme';
 import { App } from './app/workspace';
 import './newtab.css';
@@ -9,6 +10,7 @@ import './styles/details.css';
 import './styles/links.css';
 
 showSavedTheme();
+showSyncButton();
 const main = document.querySelector('main')!;
 createRoot(main).render(<App />);
 

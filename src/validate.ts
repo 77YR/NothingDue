@@ -6,7 +6,7 @@ const ENROLLMENTS: Enrollment[] = ['current', 'future', 'past'];
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null;
-const isId = (v: unknown): v is string => typeof v === 'string' && /^\d+$/.test(v);
+export const isId = (v: unknown): v is string => typeof v === 'string' && /^\d+$/.test(v);
 const isIdOrNull = (v: unknown): v is string | null => v === null || isId(v);
 const isText = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 2000;
 const isBool = (v: unknown): v is boolean => typeof v === 'boolean';

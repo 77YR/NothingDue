@@ -70,7 +70,7 @@ function Personal({ loaded, actions, clearCanvas }: SectionProps) {
         <h2>Canvas data</h2>
         {loaded.canvas ? (
           <>
-            <p className="detail">Removes the courses, assignments and scores saved on this device. Your tasks, notes and grade settings stay.</p>
+            <p className="detail">Removes the courses, assignments and scores saved on this device. Your tasks, notes and grade settings stay. The next sync reads your courses and grades again.</p>
             <ConfirmButton id="clear" label="Clear Canvas data" confirm="Click again to clear" onConfirm={clearCanvas} />
           </>
         ) : <p className="detail">Nothing read yet.</p>}

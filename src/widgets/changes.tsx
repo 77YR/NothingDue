@@ -2,7 +2,6 @@ import { courseStyle } from '../colors';
 import { localDay, relativeDay } from '../dates';
 import type { ChangeRecord } from '../types';
 import { CanvasLink } from './canvas-link';
-import { Refresh } from './refresh';
 import type { WidgetProps, WidgetType } from './types';
 
 /**
@@ -74,7 +73,7 @@ function View({ data, actions }: WidgetProps) {
   return (
     <div className="changes">
       {all.length === 0 ? (
-        <p className="detail">No changes seen yet. Changes appear here after you open a course's Grades page a second time.</p>
+        <p className="detail">No changes seen yet. Changes appear here once a course's Grades page has been read a second time.</p>
       ) : unseen.length === 0 ? (
         <p className="detail">Nothing new since you last looked.</p>
       ) : (
@@ -92,7 +91,6 @@ function View({ data, actions }: WidgetProps) {
           <Days changes={earlier} data={data} />
         </details>
       )}
-      <Refresh data={data} />
     </div>
   );
 }

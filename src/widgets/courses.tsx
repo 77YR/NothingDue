@@ -1,5 +1,4 @@
 import { CanvasLink } from './canvas-link';
-import { Refresh } from './refresh';
 import { courseStyle } from '../colors';
 import { relativeDay } from '../dates';
 import { buildView } from '../view';
@@ -30,7 +29,6 @@ function Courses({ data, settings, onSetting }: WidgetProps) {
           </li>
         ))}
       </ul>
-      <Refresh data={data} />
     </>
   );
 }

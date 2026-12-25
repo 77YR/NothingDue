@@ -5,7 +5,6 @@ import { gpa, gpaHistory, gradedCourses, gradeOf, STANDARD_CUTOFFS, type GradedC
 import type { Cutoff, Profile } from '../personal-store';
 import { buildView } from '../view';
 import { applyWhatIf, hasWhatIf, letterWorth, neededPoints, NO_WHAT_IF, type WhatIf } from '../what-if';
-import { CanvasLink } from '../widgets/canvas-link';
 import { GpaGraph } from '../widgets/grade-graphs';
 import type { Actions } from '../widgets/types';
 import { CoursePage } from './course-page';
@@ -44,8 +43,7 @@ export function GradesPage() {
       {error && <p role="alert">{error}</p>}
       {courses.length === 0 ? (
         <p className="notice">
-          Nothing read yet. Open your <CanvasLink href={`${CANVAS_ORIGIN}/courses`}>Canvas Courses page</CanvasLink>, then the Grades page of
-          each course.
+          Nothing read yet. Press "Sync with Canvas" at the top and sign in there. Your courses and grades are then read by themselves.
         </p>
       ) : course ? (
         <CoursePage

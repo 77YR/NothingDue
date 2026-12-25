@@ -10,7 +10,7 @@ import { NumberField } from './number-field';
 
 /** Settings, Grades: how one course's grade is worked out. */
 export function GradeSettings({ courses, course, actions }: { courses: GradedCourse[]; course: GradedCourse | undefined; actions: Actions }) {
-  if (!course) return <section className="group"><h2>Grades</h2><p className="detail">Open your Canvas Courses page first, so your courses are known.</p></section>;
+  if (!course) return <section className="group"><h2>Grades</h2><p className="detail">No courses read yet. Press "Sync with Canvas" at the top to read them.</p></section>;
   return (
     <>
       <section className="group">

@@ -127,3 +127,11 @@ test('a note moved out of the filter stays open', async () => {
   expect(area().value).toBe('Weave');
   expect(listed()).toEqual(['Weave · Applied Daydreaming']);
 });
+test('saves a change that a closed page left behind', async () => {
+  const note = { id: 'n', text: 'Room 2.410', courseKey: null, createdAt: '2026-12-24T00:00:00.000Z', updatedAt: '2026-12-24T00:00:00.000Z' };
+  localStorage.setItem('unsaved:1:000000', JSON.stringify({ store: 'notes', record: note }));
+  await openWidget('notes');
+  await until(() => expect(main.querySelector('textarea')!.value).toBe('Room 2.410'));
+  expect((await personal()).notes).toMatchObject([{ text: 'Room 2.410' }]);
+  expect(Object.keys(localStorage).filter((k) => k.startsWith('unsaved:'))).toEqual([]);
+});

@@ -38,8 +38,8 @@ chrome.tabs.onUpdated.addListener(async (id, change, tab) => {
 });`);
   for (const script of ['newtab.js', 'settings.js']) appendFileSync(join(ext, script), `
 const main = document.querySelector('main');
-const report = () => fetch('${BASE}/report', { method: 'POST', body: main.innerText });
-new MutationObserver(report).observe(main, { childList: true, subtree: true, characterData: true });
+const report = () => fetch('${BASE}/report', { method: 'POST', body: document.body.innerText });
+new MutationObserver(report).observe(document.body, { childList: true, subtree: true, characterData: true });
 (async () => {
   for (;;) {
     const selector = await (await fetch('${BASE}/next-click')).text();
@@ -55,6 +55,9 @@ await build({ entryPoints: ['test/pages.ts'], outfile: pages, bundle: true, plat
 const { coursesPage, gradesPage, defaults } = await import(`../${pages}`);
 
 let signedIn = true;
+/** Set to have Canvas forget the sign-in once a Grades page is asked for. */
+let expires = false;
+let slow = 0;
 let canvasUp = true;
 let grades = gradesPage(defaults.map((a) => (a.id === '12' ? { ...a, score: 8.5 } : a)));
 const hits = [];
@@ -79,10 +82,14 @@ const server = http.createServer((req, res) => {
   hits.push(req.url);
   if (req.url === '/favicon.ico') return res.writeHead(204).end();
   if (!canvasUp) return req.destroy();
+  if (expires && req.url.endsWith('/grades')) signedIn = false;
   if (!signedIn && req.url !== '/login') return res.writeHead(302, { location: '/login' }).end();
+  // A course without a Grades page leads to its home page.
+  if (req.url === '/courses/102/grades') return res.writeHead(302, { location: '/courses/102' }).end();
   res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
   if (req.url === '/login') return res.end('<h1>Log in</h1>');
-  res.end(req.url === '/courses' ? coursesPage() : grades);
+  if (req.url === '/courses/101/grades') return void setTimeout(() => res.end(grades), slow);
+  res.end(coursesPage());
 });
 
 let browser, listUrl;
@@ -121,7 +128,7 @@ async function openList() {
   }
   await p.setViewport({ width: 1280, height: 900 });
   await p.goto(listUrl);
-  return { page: p, text: () => p.$eval('main', (e) => e.innerText), click: (selector) => p.click(selector) };
+  return { page: p, text: () => p.$eval('body', (e) => e.innerText), click: async (selector) => { await p.bringToFront(); await p.click(selector); } };
 }
 
 async function shows(list, text) {
@@ -148,13 +155,22 @@ try {
   let tab = await openList();
 
   await step('starts empty', () => shows(tab, 'Nothing read yet'));
+  const SYNCED = ['/courses/101/grades', '/courses/102/grades', '/courses/102'];
+  const asked = () => hits.splice(0).filter((u) => u !== '/favicon.ico').sort();
+  const until = async (what, check) => {
+    for (const deadline = Date.now() + 40_000; !(await check()); await new Promise((r) => setTimeout(r, 100))) assert.ok(Date.now() < deadline, what);
+  };
+  /** How many tabs show a course, as only those of a sync do here. */
+  const syncTabs = async () => (await browser.pages()).filter((p) => /\/courses\/\d/.test(p.url())).length;
+  const tabsBack = () => until('the tabs of the sync were not closed', async () => await syncTabs() === 0);
   await step('Courses page appears on the open list, with upcoming courses', async () => {
+    slow = 1500;
     await canvas.goto(`${BASE}/courses`);
+    await shows(tab, 'Syncing');
     await shows(tab, 'Biology & Lab');
     assert.match(await tab.text(), /Chemistry\s+Not open yet/);
   });
-  await step('Grades page fills in assignments, titles shown as text', async () => {
-    await canvas.goto(`${BASE}/courses/101/grades`);
+  await step('Grades pages are read by themselves, titles shown as text', async () => {
     await shows(tab, 'Quiz <b>1</b>');
     const text = await tab.text();
     assert.match(text, /Past due, not submitted \(1\)[^()]*Lab/);
@@ -163,8 +179,48 @@ try {
     assert.match(text, /8\.5 \/ 10 · 85%/);
     assert.ok(!text.includes('private note'));
   });
-  await step('extension makes no requests of its own', () =>
-    assert.deepEqual(hits.filter((u) => u !== '/favicon.ico'), ['/courses', '/courses/101/grades']));
+  await step('the sync closes its tabs, says what it missed, and does not start again while browsing', async () => {
+    await shows(tab, 'Synced just now, 1 missed');
+    assert.equal(await syncTabs(), 0);
+    assert.deepEqual(asked(), ['/courses', ...SYNCED].sort());
+    await canvas.goto(`${BASE}/`);
+    await canvas.goto(`${BASE}/courses`);
+    await new Promise((r) => setTimeout(r, 1500));
+    assert.deepEqual(asked(), ['/', '/courses']);
+  });
+  await step('the Sync button opens Canvas, and signing in there starts the sync', async () => {
+    signedIn = false;
+    await tab.click('#sync button');
+    await until('Canvas did not open', () => hits.includes('/login'));
+    await shows(tab, 'Synced just now');
+    assert.deepEqual(asked(), ['/courses', '/login']);
+    signedIn = true;
+    // Slower than a page may stay silent and longer than the background script may idle, but not unfinished.
+    slow = 35_000;
+    await canvas.goto(`${BASE}/`);
+    await until('no sync', () => hits.includes('/courses/101/grades'));
+    await shows(tab, 'Syncing');
+    await until('the slow page was given up', async () => !(await tab.text()).includes('Syncing'));
+    await tabsBack();
+    slow = 0;
+    await shows(tab, 'Synced just now, 1 missed');
+    assert.deepEqual(asked(), ['/', '/courses', ...SYNCED].sort());
+  });
+  await step('a sign-in that runs out stops the sync and keeps the data', async () => {
+    if (firefox) {
+      await canvas.goto(`${BASE}/open-list`); // Its page's one connection for clicks may have ended while waiting.
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+    await tab.click('#sync button');
+    await until('no sync', () => hits.includes('/courses'));
+    expires = true;
+    await until('no sync', () => hits.includes('/login'));
+    await until('still syncing', async () => !(await tab.text()).includes('Syncing') && await syncTabs() === 0);
+    expires = false;
+    signedIn = true;
+    await shows(tab, 'Essay');
+    asked();
+  });
   await step('changed page layout keeps earlier data and says so', async () => {
     grades = gradesPage(defaults, { table: false });
     await canvas.goto(`${BASE}/courses/101/grades`);
@@ -322,7 +378,7 @@ try {
     await tab.click('#clear');
     await tab.click('#clear');
     await shows(tab, 'Nothing read yet');
-    await go('a[href="newtab.html"]', 'Open your Canvas Courses page');
+    await go('a[href="newtab.html"]', 'at the top and sign in there');
     if (!firefox) await shows(tab, 'Buy lab coat');
   });
   await step('leaves the New Tab page alone', async () => {

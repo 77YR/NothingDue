@@ -2,7 +2,6 @@ import { Component, useState, type ReactNode } from 'react';
 import { dateTimeText, localDay } from '../dates';
 import type { PersonalData, PlacedWidget } from '../personal-store';
 import { minutesOn } from '../timer';
-import { CanvasLink } from '../widgets/canvas-link';
 import { ConfirmButton } from '../widgets/confirm-button';
 import { focus } from '../widgets/focus';
 import { links } from '../widgets/links';
@@ -48,8 +47,8 @@ export function WorkPage() {
       {error && <p role="alert">{error}</p>}
       {!loaded.canvas && (
         <p className="notice">
-          Nothing read from Canvas yet. Your own tasks and the timer work without it. To add your Canvas work, open your{' '}
-          <CanvasLink href={`${CANVAS_ORIGIN}/courses`}>Canvas Courses page</CanvasLink>, then the Grades page of each course.
+          Nothing read from Canvas yet. Your own tasks and the timer work without it. To add your Canvas work,
+          press "Sync with Canvas" at the top.
         </p>
       )}
       <div className="work-columns">

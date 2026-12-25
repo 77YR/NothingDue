@@ -15,7 +15,7 @@ export function CourseSettings({ raw, prefs, actions }: { raw: CachedData | null
     return (
       <section className="group">
         <h2>Courses</h2>
-        <p className="detail">No courses read yet. Open your Courses page in Canvas to read them.</p>
+        <p className="detail">No courses read yet. Press "Sync with Canvas" at the top to read them.</p>
       </section>
     );
   }

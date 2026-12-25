@@ -4,6 +4,7 @@ import { withCoursePrefs } from '../course-prefs';
 import { KEY_PATHS, loadPersonal, openPersonal, put, remove, type PersonalData, type PersonalStore } from '../personal-store';
 import { clearAll, loadLatestUser, openStore, type CachedData } from '../store';
 import type { Actions } from '../widgets/types';
+import { keepUntilSaved, saveLeftBehind } from './journal';
 
 interface Saved {
   /** As read from Canvas. */
@@ -81,7 +82,8 @@ export function useWorkspaceData(): Workspace {
           const known = items.some((r) => keyOf(store, r) === key);
           return (known ? items.map((r) => (keyOf(store, r) === key ? record : r)) : [...items, record]) as typeof list;
         });
-        save((db) => put(db, store, record));
+        const saved = keepUntilSaved(store, record);
+        save(async (db) => { await put(db, store, record); saved(); });
       },
       remove(store, key) {
         update(store, (list) => (list as object[]).filter((r) => keyOf(store, r) !== key) as typeof list);
@@ -105,6 +107,7 @@ export function useWorkspaceData(): Workspace {
     const connect = () => {
       channel = new BroadcastChannel(UPDATED_CHANNEL);
       channel.addEventListener('message', () => void load());
+      void enqueue('Your last change could not be saved.', () => using(openPersonal, saveLeftBehind));
       void load();
       document.addEventListener('click', onClick);
       return () => { document.removeEventListener('click', onClick); channel?.close(); channel = null; };

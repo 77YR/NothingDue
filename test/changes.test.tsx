@@ -3,7 +3,6 @@ import { describe, expect, test, vi } from 'vitest';
 import { covers, findChanges } from '../src/changes';
 import { loadLatestUser, openStore, type CachedData } from '../src/store';
 import type { AssignmentRecord, ChangeRecord, Grade } from '../src/types';
-import { gradesPages } from '../src/widgets/refresh';
 import { assignment, click, main, openWidget, personal, readCourses, readGrades, savePersonal, until } from './app';
 
 const O = 'https://school.example';
@@ -61,7 +60,7 @@ describe('the widget', () => {
   test('explains how changes appear before there are any', async () => {
     await readGrades('1', assignment('1', 'Lab'));
     await openWidget('changes');
-    expect(text()).toContain('Changes appear here after you open a course\'s Grades page a second time.');
+    expect(text()).toContain('Changes appear here once a course\'s Grades page has been read a second time.');
   });
 
   test('keeps changes unseen until the button is used, then puts them under Earlier', async () => {
@@ -119,52 +118,6 @@ describe('the widget', () => {
     expect(text()).toContain('Willow');
     expect(text()).not.toContain('Nimbus');
     expect(text()).not.toContain('Cloud Watching');
-  });
-});
-
-describe('refreshing', () => {
-  const course = (id: string, over: object = {}) => ({ id, enrollment: 'current', canOpen: true, notSeenSince: null, ...over });
-  const sync = (courseId: string, lastSuccessAt: string | null) => ({ page: 'grades', courseId, lastSuccessAt });
-  const canvas = (courses: object[], syncs: object[]) => ({ origin: O, courses, syncs }) as unknown as CachedData;
-  const now = new Date('2026-12-24T12:00:00.000Z');
-  const page = (id: string) => `${O}/courses/${id}/grades`;
-
-  test('picks current courses that can be opened and were not read for a day', () => {
-    const picked = gradesPages(canvas(
-      [course('1'), course('2'), course('3'), course('4', { canOpen: false }), course('5', { enrollment: 'past' }), course('6', { notSeenSince: 'x' })],
-      [sync('1', '2026-12-24T00:00:00.000Z'), sync('2', '2026-12-23T11:00:00.000Z'), sync('3', null)],
-    ), now);
-    expect(picked).toEqual({ stale: [page('2'), page('3')], fresh: [page('1')], oldest: '2026-12-23T11:00:00.000Z' });
-  });
-
-  test('opens background tabs on a click only', async () => {
-    const create = vi.fn();
-    vi.stubGlobal('chrome', { tabs: { create } });
-    const fetched = vi.fn();
-    vi.stubGlobal('fetch', fetched);
-    await readCourses('Basket Weaving', 'Cloud Watching', 'Kite Flying');
-    await readGrades('3', assignment('1', 'Kite'));
-    await openWidget('changes');
-    expect(create).not.toHaveBeenCalled();
-    await click('Open 2 out-of-date Grades pages');
-    expect(create.mock.calls).toEqual([[{ url: page('1'), active: false }], [{ url: page('2'), active: false }]]);
-    expect(fetched).not.toHaveBeenCalled();
-  });
-
-  test('uses a new window without the tabs API, in the Courses widget too', async () => {
-    const opened = vi.spyOn(window, 'open').mockReturnValue(null);
-    await readCourses('Basket Weaving');
-    await openWidget('courses');
-    await click('Open 1 out-of-date Grades page');
-    expect(opened.mock.calls).toEqual([[page('1'), '_blank', 'noopener']]);
-  });
-
-  test('says when the oldest was read once all are fresh', async () => {
-    await readCourses('Basket Weaving');
-    await readGrades('1', assignment('1', 'Reeds'));
-    await openWidget('courses');
-    expect(text()).toContain('The oldest was read');
-    expect(text()).not.toContain('out-of-date');
   });
 });
 
