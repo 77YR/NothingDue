@@ -5,6 +5,7 @@ import type { QuickLink } from '../personal-store';
 import { safeUrl } from '../urls';
 import { courseChoices } from '../view';
 import { ConfirmButton } from './confirm-button';
+import { TextField } from './text-field';
 import type { Actions, WidgetProps, WidgetType, WorkspaceData } from './types';
 
 /** Always there. Every Canvas has these pages. */
@@ -55,43 +56,32 @@ export function CourseSelect({ data, label, none, value, onChange }: CourseSelec
   );
 }
 
-interface FormProps {
-  actions: Actions;
-  /** The link being edited. Left out to add one. */
-  link?: QuickLink;
-  onDone?(): void;
-}
+const UNSAFE = 'Enter a web address, such as example.com. Only http and https links can be saved.';
 
-function LinkForm({ actions, link, onDone }: FormProps) {
-  const [url, setUrl] = useState(link?.url ?? '');
-  const [title, setTitle] = useState(link?.title ?? '');
+function AddLink({ actions }: { actions: Actions }) {
+  const [url, setUrl] = useState('');
+  const [title, setTitle] = useState('');
   const [bad, setBad] = useState(false);
   const errorId = useId();
-  const save = (e: FormEvent) => {
+  const add = (e: FormEvent) => {
     e.preventDefault();
     const safe = safeUrl(url);
     setBad(!safe);
     if (!safe) return;
-    actions.put('links', {
-      id: link?.id ?? crypto.randomUUID(), title: title.trim() || new URL(safe).host, url: safe, courseKey: link?.courseKey ?? null,
-      createdAt: link?.createdAt ?? new Date().toISOString(),
-    });
-    if (!link) {
-      setUrl('');
-      setTitle('');
-    }
-    onDone?.();
+    actions.put('links', { id: crypto.randomUUID(), title: title.trim() || new URL(safe).host, url: safe, courseKey: null, createdAt: new Date().toISOString() });
+    setUrl('');
+    setTitle('');
   };
   return (
-    <form className="row" aria-label={link ? `Edit ${link.title}` : 'Add a link'} onSubmit={save} noValidate>
+    <form className="row add" aria-label="Add a link" onSubmit={add} noValidate>
       <input
-        className="grow" aria-label="Link address" placeholder="Address, such as example.com" value={url}
+        className="grow" aria-label="Link address" placeholder="Add a link, such as example.com" value={url}
         aria-invalid={bad || undefined} aria-describedby={bad ? errorId : undefined}
         onChange={(e) => { setUrl(e.target.value); setBad(false); }}
       />
-      {bad && <p className="warning link-error" role="alert" id={errorId}>Enter a web address, such as example.com. Only http and https links can be saved.</p>}
+      {bad && <p className="warning link-error" role="alert" id={errorId}>{UNSAFE}</p>}
       <input className="grow" aria-label="Link name" placeholder="Name (optional)" value={title} onChange={(e) => setTitle(e.target.value)} />
-      <button type="submit" className="primary">{link ? 'Save' : 'Add link'}</button>
+      <button type="submit" className="primary">Add</button>
     </form>
   );
 }
@@ -123,7 +113,6 @@ function groupsOf(data: WorkspaceData): Group[] {
 
 function Links({ data, actions }: WidgetProps) {
   const [editing, setEditing] = useState<string | null>(null);
-  const [startOpen] = useState(() => data.personal.links.length === 0);
   const groups = groupsOf(data);
   return (
     <div className="links">
@@ -133,6 +122,7 @@ function Links({ data, actions }: WidgetProps) {
           {CANVAS_PAGES.map(([name, path]) => <li key={path}><CanvasLink href={CANVAS_ORIGIN + path}>{name}</CanvasLink></li>)}
         </ul>
       </section>
+      <AddLink actions={actions} />
       {groups.map((group) => (
         <section key={group.id}>
           <h3 className={group.courseId ? 'course' : undefined} style={group.courseId ? courseStyle(data.allCanvas, group.courseId) : undefined}>
@@ -160,7 +150,15 @@ function Links({ data, actions }: WidgetProps) {
                   </div>
                   {open && (
                     <div className="edit">
-                      <LinkForm actions={actions} link={link} onDone={() => setEditing(null)} />
+                      <TextField
+                        label="Address" value={link.url}
+                        onSave={(text) => {
+                          const url = safeUrl(text);
+                          if (!url) return UNSAFE;
+                          actions.put('links', { ...link, url });
+                        }}
+                      />
+                      <TextField label="Name" value={link.title} onSave={(text) => { if (text.trim()) actions.put('links', { ...link, title: text.trim() }); }} />
                       <div className="row">
                         <ConfirmButton label="Delete link" confirm="Click again to delete" onConfirm={() => actions.remove('links', link.id)} />
                       </div>
@@ -172,10 +170,6 @@ function Links({ data, actions }: WidgetProps) {
           </ul>
         </section>
       ))}
-      <details open={startOpen}>
-        <summary>Add a link</summary>
-        <LinkForm actions={actions} />
-      </details>
     </div>
   );
 }

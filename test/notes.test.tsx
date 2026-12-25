@@ -18,8 +18,8 @@ test('saves a new note shortly after typing stops', async () => {
 });
 test('does not save a note nobody wrote in', async () => {
   await openWidget('notes');
-  await click('New note');
-  await click('New note');
+  await click('Add note');
+  await click('Add note');
   expect(await texts()).toEqual([]);
 });
 test('opens the newest note and switches between notes', async () => {
@@ -114,7 +114,7 @@ for (const [filter, shown, course] of [['all', ['Plain', 'Weave · Underwater Ba
     await savePersonal('notes', of('a', 'Weave', key('1'), '02'), of('b', 'Plain', null));
     await openWidget('notes', { course: filter });
     expect([...listed()].sort()).toEqual([...shown].sort());
-    await click('New note');
+    await click('Add note');
     await fill('Note text', 'Fresh');
     await until(async () => expect((await stored()).find((n) => n.text === 'Fresh')?.courseKey).toBe(course && key(course)));
   });

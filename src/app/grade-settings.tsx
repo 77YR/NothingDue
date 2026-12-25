@@ -4,24 +4,19 @@ import {
 } from '../grading';
 import type { CourseGrading, WeightRule } from '../personal-store';
 import { estimateText } from '../grade-text';
+import { ConfirmButton } from '../widgets/confirm-button';
 import type { Actions } from '../widgets/types';
 import { NumberField } from './number-field';
 
-/** Settings, Grades: how each course's grade is worked out. The address names the course. */
-export function GradeSettings({ courses, courseId, actions }: { courses: GradedCourse[]; courseId: string | undefined; actions: Actions }) {
-  const course = courses.find((c) => c.id === courseId) ?? courses.find((c) => c.assignments.length > 0) ?? courses[0];
+/** Settings, Grades: how one course's grade is worked out. */
+export function GradeSettings({ courses, course, actions }: { courses: GradedCourse[]; course: GradedCourse | undefined; actions: Actions }) {
   if (!course) return <section className="group"><h2>Grades</h2><p className="detail">Open your Canvas Courses page first, so your courses are known.</p></section>;
   return (
     <>
       <section className="group">
-        <h2>Grades</h2>
-        <label className="field">
-          Course
-          <select value={course.id} onChange={(e) => { location.hash = `grades/${e.target.value}`; }}>
-            {courses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
-        </label>
+        <h2>{course.name}</h2>
         <p>Estimate now: <strong className="mono">{estimateText(gradeOf(course))}</strong></p>
+        <a href={`grades.html#${course.id}`}>See this course in Grades</a>
       </section>
       <CourseSetup key={course.id} course={course} others={courses.filter((c) => c !== course)} actions={actions} />
     </>
@@ -66,7 +61,7 @@ export function CourseSetup({ course, others, actions }: { course: GradedCourse;
                     {!r.canvas && (
                       <span className="detail">
                         No such work in this course yet{' '}
-                        <button type="button" className="quiet" aria-label={`Remove ${r.name}`} onClick={() => save({ weights: setup.weights.filter((w) => w !== r.own) })}>Remove</button>
+                        <ConfirmButton className="quiet" label="Delete" name={`Delete ${r.name}`} confirm="Click again to delete" onConfirm={() => save({ weights: setup.weights.filter((w) => w !== r.own) })} />
                       </span>
                     )}
                   </td>
@@ -79,7 +74,7 @@ export function CourseSetup({ course, others, actions }: { course: GradedCourse;
           </table>
         )}
         {isWeighted(rules) && <p className={problem ? 'warning' : 'detail'}>{problem ?? 'The weights add up to 100%.'}</p>}
-        {setup.weights.length > 0 && <button type="button" onClick={() => save({ weights: [] })}>{rules.some((r) => r.canvas?.weight != null) ? "Use Canvas's weights" : 'Clear weights'}</button>}
+        {setup.weights.length > 0 && <ConfirmButton label={rules.some((r) => r.canvas?.weight != null) ? "Use Canvas's weights" : 'Clear weights'} confirm="Click again to clear yours" onConfirm={() => save({ weights: [] })} />}
       </section>
       <section className="group">
         <h3>Letter cutoffs</h3>
@@ -96,7 +91,7 @@ export function CourseSetup({ course, others, actions }: { course: GradedCourse;
             ))}
           </tbody>
         </table>
-        {setup.cutoffs && <button type="button" onClick={() => save({ cutoffs: null })}>Use the standard cutoffs</button>}
+        {setup.cutoffs && <ConfirmButton label="Use the standard cutoffs" confirm="Click again to clear yours" onConfirm={() => save({ cutoffs: null })} />}
       </section>
       <section className="group">
         <h3>GPA</h3>

@@ -34,7 +34,8 @@ export function CoursePage({ course, others, canvas, page, whatIf, setWhatIf, no
   return (
     <>
       <section className="group" style={courseStyle(canvas, course.id)}>
-        <h2 className="course">{page.gradesUrl ? <CanvasLink href={page.gradesUrl}>{course.name}</CanvasLink> : course.name}</h2>
+        <h2 className="course">{course.name}</h2>
+        {page.gradesUrl && <CanvasLink href={page.gradesUrl}>Open in Canvas</CanvasLink>}
         <p className="hero"><b>{estimateText(real)}</b> {real.percent !== null && 'estimated'}</p>
         {real.percent !== null && (
           <>
@@ -111,7 +112,7 @@ function WhatIfScores({ course, whatIf, setWhatIf }: Pick<Props, 'course' | 'wha
       </div>
       {skipped > 0 && <p className="detail">{skipped} not listed, because {skipped === 1 ? 'it is' : 'they are'} excused or left out of the course grade.</p>}
       <div className="actions">
-        <button type="button" onClick={() => setWhatIf({ ...whatIf, added: [...whatIf.added, newWork(course)] })}>Add made-up work</button>
+        <button type="button" className="primary" onClick={() => setWhatIf({ ...whatIf, added: [...whatIf.added, newWork(course)] })}>Add made-up work</button>
         {whatIf !== NO_WHAT_IF && <button type="button" onClick={() => setWhatIf(NO_WHAT_IF)}>Clear what-ifs</button>}
       </div>
       <p className="hero" aria-live="polite">

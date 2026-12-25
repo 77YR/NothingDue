@@ -29,24 +29,24 @@ your workspace. In Chrome, use the puzzle icon to pin the button. Your New Tab p
 
 ## Arrange the workspace
 
-- **Banner:** the name at the top of every page leads back to the workspace.
+- **Bar:** the same on every page. It leads to Workspace, Work, Grades and Settings, and the name leads back to the workspace.
 - **Move:** drag a widget by its title bar.
 - **Resize:** drag its right edge, bottom edge or bottom right corner, or use the width and height buttons in its ⋮ menu.
 - **Keyboard:** focus the dots beside the title. Arrow keys move the widget, Shift and arrow keys resize it.
-- **Add or reset:** "Add widgets". To remove a widget, use its ⋮ menu. "Settings" opens a page with
-  five sections: Personal (earlier semesters, backup, "Clear Canvas data"), Appearance, Courses, Widgets and Grades.
+- **Add or reset:** "Add widgets". To remove a widget, use its ⋮ menu. "Settings" in the bar
+  at the top opens a page with five sections: Personal (earlier semesters, backup, "Clear Canvas data"), Appearance, Courses, Widgets and Grades.
 - **Courses:** in Settings, give a course a nickname, a color and details, or hide it. Hidden courses still count in the GPA.
 - **Today:** what is overdue, due today, tomorrow and soon. "Plan today" puts something on today's list without touching its due date.
 - **What changed:** new assignments, moved due dates and new grades, found by comparing each Grades page with your last visit to it.
   Its button opens the Grades pages that are more than a day old in new tabs, where they are read as usual.
 - **To-do:** "Edit" adds your own target date, estimate, notes and steps. They never change the Canvas due date.
-- **Work page:** the "Work" button. A focus timer with breaks, your tasks, notes and quick links, and a history of your focus time.
+- **Work page:** "Work" in the bar. A focus timer with breaks, your tasks, notes and quick links, and a history of your focus time.
 - **Quick links:** the common Canvas pages are always there. Add your own below them.
 - **Backup:** saves what you made to a file, and loads it in another browser. The file is not encrypted and has no Canvas data.
-- **Grades page:** the "Grades" button. It starts on your overall GPA, and the drop-down has a page for each course. Each page has a
+- **Grades page:** "Grades" in the bar. It starts on your overall GPA, and the list beside it has a page for each course. Each page has a
   graph, a calculator, what-if scores and "What do I need?". A course page ends with that course's weights and cutoffs, the same
   ones as in Settings. What-if scores last while the page is open and are never saved.
-- **Grades widget:** the ⋮ menu switches between List, Graph and GPA. "Weights" opens Settings, Grades, where you set each course's
+- **Grades widget:** switch between List, Graph and GPA at its top. "Weights" in its ⋮ menu opens Settings, Grades, where you set each course's
   weights, dropped scores, letter cutoffs and credit hours, and copy them to other courses. Weights that Canvas shows are filled in.
   Course grades and the GPA are estimates from graded work. The GPA graph goes by due dates, because Canvas does not say when
   work was graded.

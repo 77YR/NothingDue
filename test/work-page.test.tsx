@@ -18,6 +18,17 @@ test('works with no Canvas data at all', async () => {
   await click('Start');
   await until(async () => expect(await personal()).toMatchObject({ tasks: [{ title: 'Lab report' }], timer: [{ run: { kind: 'focus' } }] }));
 });
+test('a part has the same menu as its widget, and keeps what is chosen apart from the workspace', async () => {
+  await savePersonal('layouts', { id: 'main', grid: 3, widgets: [{ id: 'todo', type: 'todo', x: 0, y: 0, w: 6, h: 4, settings: { sort: 'priority' } }] });
+  await openWork();
+  expect(main.querySelector('[aria-label="Tasks options"]')).not.toBeNull();
+  await fill('Show', 'all');
+  await until(async () => {
+    const { layouts } = await personal();
+    expect(layouts.find((l) => l.id === 'work')!.widgets).toMatchObject([{ type: 'todo', settings: { source: 'all' } }]);
+    expect(layouts.find((l) => l.id === 'main')!.widgets[0]!.settings).toEqual({ sort: 'priority' });
+  });
+});
 test('shows time by day and by task against the estimate, and deletes one entry on the second click', async () => {
   await savePersonal('tasks', task);
   await savePersonal('sessions', session('a', 25), session('b', 15));
@@ -25,7 +36,7 @@ test('shows time by day and by task against the estimate, and deletes one entry 
   const byTask = () => main.querySelector('[aria-label="Time by task"]')!.textContent;
   expect(byTask()).toContain('40 min of about 60 minYour estimate');
   expect(main.querySelector('.numbers tbody tr')!.textContent).toBe('Today40 min');
-  const remove = main.querySelector<HTMLButtonElement>('[aria-label=Sessions] button')!.textContent!;
+  const remove = main.querySelector<HTMLButtonElement>('[aria-label=Sessions] button')!.ariaLabel ?? main.querySelector('[aria-label=Sessions] button')!.getAttribute('aria-label')!;
   await click(remove);
   expect((await personal()).sessions).toHaveLength(2);
   await click('Click again to delete');

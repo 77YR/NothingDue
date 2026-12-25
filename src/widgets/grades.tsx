@@ -7,9 +7,21 @@ import { estimateText, gradeText, number } from '../grade-text';
 import type { AssignmentRecord } from '../types';
 import { buildView, courseChoices } from '../view';
 import { GpaGraph, ScoresGraph } from './grade-graphs';
-import type { WidgetProps, WidgetType } from './types';
+import { Segments } from './segments';
+import type { Choice, WidgetProps, WidgetType } from './types';
 
-function Grades({ data, settings }: WidgetProps) {
+const VIEWS: Choice[] = [{ value: 'list', label: 'List' }, { value: 'graph', label: 'Graph' }, { value: 'gpa', label: 'GPA' }];
+
+function Grades(props: WidgetProps) {
+  return (
+    <>
+      <Segments label="Show" value={props.settings.view!} choices={VIEWS} onChange={(value) => props.onSetting('view', value)} />
+      <GradesView {...props} />
+    </>
+  );
+}
+
+function GradesView({ data, settings }: WidgetProps) {
   const { canvas, allCanvas, personal, now } = data;
   // The GPA counts hidden courses too. The other views leave them out.
   const counted = settings.view === 'gpa' ? allCanvas : canvas;
@@ -30,9 +42,9 @@ function Grades({ data, settings }: WidgetProps) {
         const grade = gradeOf(course);
         return (
           <section key={course.id} style={courseStyle(canvas, course.id)}>
-            <h3 className="course">{gradesUrl ? <CanvasLink href={gradesUrl}>{course.name}</CanvasLink> : course.name}</h3>
+            <h3 className="course"><a href={`grades.html#${course.id}`}>{course.name}</a></h3>
             {grade.percent !== null && <span className="estimate">Estimate <span className="mono">{estimateText(grade)}</span></span>}
-            <span className="detail">{freshness}</span>
+            <span className="detail">{freshness}{gradesUrl && <> · <CanvasLink href={gradesUrl}>Open in Canvas</CanvasLink></>}</span>
             {!graded ? <p className="detail">{unread ? "Open this course's Grades page to read its scores." : 'Nothing graded yet.'}</p>
               : settings.view === 'graph' ? <ScoresGraph course={course} height={130} />
               : <CourseList assignments={own} />}
@@ -108,8 +120,7 @@ export const grades: WidgetType = {
   size: { w: 4, h: 4, minW: 3, minH: 2, maxW: 12, maxH: 8 },
   options: [
     {
-      key: 'view', label: 'Show', default: 'list', buttons: true,
-      choices: [{ value: 'list', label: 'List' }, { value: 'graph', label: 'Graph' }, { value: 'gpa', label: 'GPA' }],
+      key: 'view', label: 'Show', default: 'list', inWidget: true, choices: VIEWS,
     },
     { key: 'course', label: 'Course', choices: courseChoices, default: 'all' },
   ],

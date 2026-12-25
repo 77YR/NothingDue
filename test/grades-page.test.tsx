@@ -20,9 +20,9 @@ beforeEach(async () => {
 });
 afterEach(() => { location.hash = ''; });
 
-test('starts on the overall GPA, with every course in the drop-down', async () => {
+test('starts on the overall GPA, with every course in the list', async () => {
   await openAt('');
-  expect([...main.querySelectorAll('[aria-label=Page] option')].map((o) => o.textContent)).toEqual(['Overall GPA', 'Biology', 'History', 'Physics']);
+  expect([...main.querySelectorAll('nav a')].map((o) => o.textContent)).toEqual(['Overall GPA', 'Biology', 'History', 'Physics']);
   expect([...main.querySelectorAll('h2')].map((h) => h.textContent)).toEqual(['Overall GPA', 'GPA calculator', 'What do I need?', 'Earlier semesters']);
   expect(heroes('Overall GPA')[0]).toContain('3.33'); // B- 2.67 and A 4
   expect(part('Overall GPA').querySelector('svg')).not.toBeNull();
@@ -33,11 +33,11 @@ test('the calculator tries letters and future courses without saving anything', 
   expect(heroes('GPA calculator')[0]).toMatch(/4\.00 what-if GPA \(\+0\.6[67]\)/);
   await fill('Try a grade in Physics', 'B');
   expect(heroes('GPA calculator')[0]).toContain('3.67');
-  await click('Add a future course');
+  await click('Add future course');
   await fill('Future course 1 grade', 'F');
   expect(heroes('GPA calculator')[0]).toContain('2.75');
   expect(heroes('Overall GPA')[0]).toContain('3.33');
-  await click('Reset calculator');
+  await click('Clear calculator');
   expect(heroes('GPA calculator')[0]).toContain('same as now');
   expect(await personal()).toMatchObject({ grading: [], profile: [] });
 });

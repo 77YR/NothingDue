@@ -3,13 +3,17 @@ import { Refresh } from './refresh';
 import { courseStyle } from '../colors';
 import { relativeDay } from '../dates';
 import { buildView } from '../view';
-import type { WidgetProps, WidgetType } from './types';
+import { Segments } from './segments';
+import type { Choice, WidgetProps, WidgetType } from './types';
 
-function Courses({ data, settings }: WidgetProps) {
+const VIEWS: Choice[] = [{ value: 'cards', label: 'Cards' }, { value: 'list', label: 'List' }];
+
+function Courses({ data, settings, onSetting }: WidgetProps) {
   const courses = data.canvas ? buildView(data.canvas, data.now).courses : [];
   if (courses.length === 0) return <p className="detail">No courses read yet.</p>;
   return (
     <>
+      <Segments label="Show as" value={settings.view!} choices={VIEWS} onChange={(value) => onSetting('view', value)} />
       <ul className={settings.view === 'cards' ? 'cards' : undefined}>
         {courses.map((c) => (
           <li key={c.id} style={courseStyle(data.canvas, c.id)}>
@@ -37,7 +41,7 @@ export const courses: WidgetType = {
   description: 'Your courses, their next deadline and links.',
   size: { w: 8, h: 4, minW: 3, minH: 2, maxW: 12, maxH: 8 },
   options: [
-    { key: 'view', label: 'Show as', default: 'cards', choices: [{ value: 'cards', label: 'Cards' }, { value: 'list', label: 'List' }] },
+    { key: 'view', label: 'Show as', default: 'cards', inWidget: true, choices: VIEWS },
   ],
   View: Courses,
 };

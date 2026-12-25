@@ -114,7 +114,7 @@ function Notes({ data, settings, actions }: WidgetProps) {
             ))
             : notes.map(option)}
         </select>
-        <button type="button" className="primary" onClick={startNew}>New note</button>
+        <button type="button" className="primary" onClick={startNew}>Add note</button>
         {note && <ConfirmButton key={id} label="Delete note" confirm="Click again to delete" onConfirm={remove} />}
         <CourseSelect data={data} label="Note course" none="No course" value={courseKey} onChange={move} />
       </div>

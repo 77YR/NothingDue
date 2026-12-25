@@ -16,7 +16,7 @@ const NAMES: Record<PersonalStore, [string, string]> = {
   profile: ['earlier semesters record', 'earlier semesters records'],
   sessions: ['focus session', 'focus sessions'],
   timer: ['timer setting', 'timer settings'],
-  layouts: ['workspace layout', 'workspace layouts'],
+  layouts: ['page layout', 'page layouts'],
   seen: ['record of seen changes', 'records of seen changes'],
 };
 
@@ -70,7 +70,7 @@ export function Backup({ personal, actions }: { personal: PersonalData; actions:
       <h2>Backup</h2>
       <p className="detail">Everything lives only in this browser, and Chrome and Zen keep separate copies, so save a file to keep your work safe or move it.</p>
       <p className="detail">The file holds your personal notes and is not encrypted. Canvas data (courses, assignments and grades) is not in it.</p>
-      <button type="button" onClick={() => save(personal)}>Save a backup file</button>
+      <button type="button" className="primary" onClick={() => save(personal)}>Save a backup file</button>
       <label className="field">
         Load a backup file
         <input type="file" accept=".json,application/json" onChange={(e) => void choose(e)} />
@@ -81,7 +81,7 @@ export function Backup({ personal, actions }: { personal: PersonalData; actions:
           <p>This file has: {summaryOf(read.counts)}.</p>
           <p className="detail">
             Loading adds these records and replaces your current version of any that are in both. Nothing else is changed or deleted.
-            {read.counts.layouts > 0 && ' Your workspace layout is replaced.'}
+            {read.counts.layouts > 0 && ' Your workspace layout and widget settings are replaced.'}
           </p>
           <ConfirmButton label="Load backup" confirm="Click again to load" onConfirm={() => load(read.data)} />
         </>

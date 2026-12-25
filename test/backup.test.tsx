@@ -112,7 +112,7 @@ test('shows what is in a file, and loading it twice makes no duplicates and dele
     await choose(text);
     await until(() => expect(main.textContent).toContain('1 task, 1 assignment mark, 1 note, 1 link'));
     expect(main.textContent).toContain('1 skipped');
-    expect(main.textContent).toContain('Your workspace layout is replaced');
+    expect(main.textContent).toContain('Your workspace layout and widget settings are replaced');
     await click('Load backup');
     await click('Click again to load');
     expect(main.textContent).toContain('Backup loaded');

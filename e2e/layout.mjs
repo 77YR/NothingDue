@@ -165,18 +165,11 @@ try {
   const fits = async (where) => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${where} scrolls sideways`);
   const press = (scope, text) => page.evaluate((s, t) =>
     [...document.querySelectorAll(`${s} button`)].find((b) => b.textContent === t).click(), scope, text);
-  await step('the Grades menu switches between list, graph and GPA', async () => {
+  await step('Grades switches between list, graph and GPA on the widget, and its menu has the weights', async () => {
     await page.$eval(item('grades'), (e) => e.scrollIntoView({ block: 'center' }));
     await shot('grades-list');
-    await page.click('[aria-label="Grades options"]');
-    await pause(250);
-    await shot('grades-menu');
-    const menu = await page.$eval(`${item('grades')} .panel`, (e) => ({ over: e.scrollWidth - e.clientWidth, links: [...e.querySelectorAll('a')].map((a) => a.textContent) }));
-    assert.ok(menu.over <= 0, 'the menu content sticks out');
-    assert.deepEqual(menu.links, ['Weights']);
     for (const [label, name] of [['Graph', 'graph'], ['GPA', 'gpa']]) {
-      await press(`${item('grades')} .panel`, label);
-      await page.keyboard.press('Escape');
+      await press('[data-widget=grades] .widget-body', label);
       await page.waitForSelector('[data-widget=grades] .chart');
       await pause(250);
       const { x, y, width: w, height: h } = await (await page.$('[data-widget=grades] .chart')).boundingBox();
@@ -186,17 +179,22 @@ try {
       const over = await page.$eval('[data-widget=grades] .widget-body', (e) => e.scrollWidth - e.clientWidth);
       assert.ok(over <= 0, `${name} is ${over}px too wide`);
       await page.mouse.move(2, 2);
-      await page.click('[aria-label="Grades options"]');
-      await pause(150);
     }
+    await press('[data-widget=grades] .widget-body', 'List');
+    await page.click('[aria-label="Grades options"]');
+    await pause(250);
+    await shot('grades-menu');
+    const menu = await page.$eval(`${item('grades')} .panel`, (e) => ({ over: e.scrollWidth - e.clientWidth, links: [...e.querySelectorAll('a')].map((a) => a.textContent) }));
+    assert.ok(menu.over <= 0, 'the menu content sticks out');
+    assert.deepEqual(menu.links, ['Weights']);
   });
   await step('only Weights goes to Settings, and weights are copied to another course', async () => {
     await page.click(`${item('grades')} .panel a`);
-    await page.waitForSelector('nav [aria-current]');
+    await page.waitForSelector('main nav [aria-current]');
     assert.ok((await page.url()).endsWith('settings.html#grades'));
     await pause(250);
-    await page.select('select', '1');
-    await page.waitForFunction(() => location.hash === '#grades/1' && document.querySelector('select').value === '1');
+    await page.click('main nav a[href="#grades/1"]');
+    await page.waitForSelector('main nav a[href="#grades/1"][aria-current]');
     await pause(150);
     await shot('settings-grades');
     await fits('Grades settings');
@@ -207,7 +205,7 @@ try {
     await page.waitForSelector('[role=status]');
     await page.$eval('[role=status]', (e) => e.scrollIntoView({ block: 'center' }));
     await shot('settings-copied');
-    await page.select('select', '2');
+    await page.click('main nav a[href="#grades/2"]');
     await page.waitForFunction(() => location.hash === '#grades/2' && document.querySelector('[aria-label="Exams weight"]')?.value === '60');
   });
   await step('every Settings section fits, also in a narrow window', async () => {
@@ -218,9 +216,9 @@ try {
         await page.waitForSelector(`nav a[href="#${name}"][aria-current]`);
         await pause(100);
         await fits(name);
-        const [ink, ground] = await page.$eval('nav [aria-current]', (e) => [getComputedStyle(e).color, getComputedStyle(e).backgroundColor]);
-        const plain = await page.$eval('nav a:not([aria-current])', (e) => getComputedStyle(e).color);
-        assert.ok(ink !== plain && ground === await page.$eval('nav', (e) => {
+        const [ink, ground] = await page.$eval('main nav [aria-current]', (e) => [getComputedStyle(e).color, getComputedStyle(e).backgroundColor]);
+        const plain = await page.$eval('main nav a:not([aria-current])', (e) => getComputedStyle(e).color);
+        assert.ok(ink !== plain && ground === await page.$eval('main nav', (e) => {
           const probe = e.appendChild(document.createElement('i'));
           probe.style.backgroundColor = 'var(--accent)';
           const color = getComputedStyle(probe).backgroundColor;
@@ -234,7 +232,6 @@ try {
   await step('a change on the Settings page shows on the workspace', async () => {
     await page.click('nav a[href="#widgets"]');
     await page.waitForSelector('[data-settings=grades]');
-    await press('[data-settings=grades]', 'List');
     // Leaves in the same instant as the change, before it can have been saved.
     await page.evaluate(() => {
       const select = document.querySelector('[data-settings=grades] select');
@@ -262,7 +259,7 @@ try {
   });
   await step('the Grades page: GPA, course pages, what-if and weights', async () => {
     await page.click('#grades');
-    await page.waitForSelector('.grades .chart');
+    await page.waitForSelector('.sections .chart');
     await fits('Grades');
     await shot('gradespage-overall');
     await page.select('[aria-label^="Try a grade in Linear"]', 'A');
@@ -271,14 +268,14 @@ try {
     await page.$eval('[aria-label="Target GPA"]', (e) => e.scrollIntoView({ block: 'center' }));
     await pause(150);
     await shot('gradespage-overall-need');
-    await page.select('[aria-label=Page]', '1');
+    await page.click('main nav a[href="#1"]');
     await page.waitForSelector('[aria-label="What if: Midterm 1"]');
     await pause(200);
     await shot('gradespage-course');
     await page.type('[aria-label="What if: Midterm 1"]', '100');
     await page.waitForFunction(() => document.body.innerText.includes('what-if grade, now'));
     for (const [i, name] of ['whatif', 'need', 'calculator', 'weights'].entries()) {
-      await page.evaluate((n) => document.querySelectorAll('.grades h2')[n + 1].scrollIntoView(), i);
+      await page.evaluate((n) => document.querySelectorAll('.sections h2')[n + 1].scrollIntoView(), i);
       await pause(150);
       await shot(`gradespage-${name}`);
     }
@@ -287,18 +284,18 @@ try {
     await page.evaluate(() => document.querySelector('a[href="settings.html"]').click());
     await page.waitForSelector('nav a[href="#grades"]');
     await page.click('nav a[href="#grades"]');
-    await page.waitForSelector('select');
-    await page.select('select', '1');
+    await page.waitForSelector('main nav a[href="#grades/1"]');
+    await page.click('main nav a[href="#grades/1"]');
     await page.waitForFunction(() => document.querySelector('[aria-label="Homework weight"]')?.value === '50');
     await page.goto(`http://localhost:${PORT}/grades.html`);
-    await page.waitForSelector('.grades .chart');
+    await page.waitForSelector('.sections .chart');
     assert.ok(!(await inPage('what-if GPA')), 'a what-if was kept after leaving');
     await width(420);
-    for (const id of ['', '1', '2']) {
-      await page.select('[aria-label=Page]', id);
+    for (const id of ['overall', '1', '2']) {
+      await page.click(`main nav a[href="#${id}"]`);
       await pause(250);
       await fits(`Grades page ${id}`);
-      await shot(`gradespage-420-${id || 'overall'}`);
+      await shot(`gradespage-420-${id}`);
     }
     await width(1280);
     await page.evaluate(() => document.querySelector('a[href="newtab.html"]').click());
@@ -344,15 +341,51 @@ try {
     await page.waitForSelector('.react-grid-item');
     await settled();
   });
-  await step('the banner on every page leads to the workspace', async () => {
-    for (const name of ['settings', 'grades', 'work', 'newtab']) {
-      await page.goto(`http://localhost:${PORT}/${name}.html`);
-      await page.waitForSelector('main h1');
-      assert.equal(await page.$eval('.banner', (e) => e.innerText.trim()), 'Nothing Due');
-      await page.click('.banner a');
-      await page.waitForSelector('.react-grid-item');
-      assert.ok(page.url().endsWith('/newtab.html'));
+  await step('the bar is the same on every page, and everything is within 3 clicks', async () => {
+    const pages = [['workspace', 'newtab'], ['work', 'work'], ['grades', 'grades'], ['settings', 'settings']];
+    const at = async (name) => {
+      await page.waitForFunction((n) => location.pathname === `/${n}.html` && document.querySelector('main h1'), {}, name);
+      await page.waitForFunction(() => document.readyState === 'complete');
+    };
+    for (const w of [1280, 420]) {
+      await width(w);
+      let bar;
+      for (const [id, name] of pages) {
+        await page.goto(`http://localhost:${PORT}/${name}.html`);
+        await at(name);
+        await page.evaluate(() => document.fonts.ready.then(() => null));
+        const now = await page.evaluate(() => ({
+          links: [...document.querySelectorAll('.banner a')].map((a) => { const { x, y, width: wide, height } = a.getBoundingClientRect(); return [a.textContent, x, y, wide, height].join(); }),
+          title: document.querySelector('main h1').getBoundingClientRect().x,
+        }));
+        assert.equal(await page.$eval('.banner [aria-current]', (a) => a.id), id);
+        const [ink, plain] = await page.evaluate(() => ['.banner [aria-current]', '.banner a:not(.brand, [aria-current])'].map((q) => getComputedStyle(document.querySelector(q)).color));
+        assert.notEqual(ink, plain, 'the current page is as pale as the others, on a colored ground');
+        assert.deepEqual(now, bar ??= now, `the bar or title moves on ${name}`);
+        // One click from any page to any other, also from the bottom of a long page.
+        for (const [to, target] of pages) {
+          await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+          await page.click(`#${to}`);
+          await at(target);
+          await page.goto(`http://localhost:${PORT}/${name}.html`);
+          await at(name);
+        }
+      }
     }
+    await width(1280);
+    await page.click('#settings');
+    await at('settings');
+    await page.click('main nav a[href="#grades"]');
+    await page.waitForSelector('main nav a[href="#grades/2"]');
+    await page.click('main nav a[href="#grades/2"]');
+    await page.waitForSelector('[aria-label="Exams weight"]');
+    await page.click('#grades');
+    await at('grades');
+    await page.click('main nav a[href="#2"]');
+    await page.waitForSelector('[aria-label="Exams weight"]');
+    await page.click('.brand');
+    await at('newtab');
+    await page.waitForSelector('.react-grid-item');
     await settled();
   });
   await step('a narrow window has its own arrangement', async () => {

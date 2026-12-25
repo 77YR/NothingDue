@@ -31,8 +31,6 @@ export interface WidgetOption {
   default: string;
   /** The widget shows its own control for this, so it is left out of the widget's menu. */
   inWidget?: boolean;
-  /** Shows a few choices as buttons in place of a list. */
-  buttons?: boolean;
 }
 
 export interface WidgetProps {

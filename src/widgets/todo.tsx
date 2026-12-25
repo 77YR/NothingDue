@@ -1,9 +1,10 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { CanvasLink } from './canvas-link';
 import { dateText, endOfDay, localDay } from '../dates';
-import type { Plan, Priority, Subtask } from '../personal-store';
+import type { Plan, Priority, Subtask, Task } from '../personal-store';
 import { buildTodo, courseKeyOf, PRIORITIES, todoCourseChoices, type TodoItem } from '../todo';
 import { ConfirmButton } from './confirm-button';
+import { TextField } from './text-field';
 import type { Actions, WidgetProps, WidgetType, WorkspaceData } from './types';
 
 /** The finished list grows all semester, so only this many are drawn until asked. */
@@ -128,7 +129,7 @@ function Row({ item, actions, current, editing, onEdit }: RowProps) {
           {editing ? 'Close' : 'Edit'}
         </button>
       </div>
-      {editing && <Edit item={item} actions={actions} current={current} onClose={() => onEdit(false)} />}
+      {editing && <Edit item={item} actions={actions} current={current} />}
       {item.subtasks.length > 0 && (
         <ul className="subtasks">
           {item.subtasks.map((s) => (
@@ -136,7 +137,7 @@ function Row({ item, actions, current, editing, onEdit }: RowProps) {
               <label className="grow">
                 <input type="checkbox" checked={s.done} onChange={(e) => setSubtask(s.id, { done: e.target.checked })} /> {s.title}
               </label>
-              {editing && <button type="button" aria-label={`Remove step ${s.title}`} onClick={() => setSubtask(s.id, null)}>Remove</button>}
+              {editing && <ConfirmButton className="quiet" label="Delete" name={`Delete step ${s.title}`} confirm="Click again to delete" onConfirm={() => setSubtask(s.id, null)} />}
             </li>
           ))}
         </ul>
@@ -149,18 +150,15 @@ interface EditProps {
   item: TodoItem;
   actions: Actions;
   current: RefObject<WorkspaceData>;
-  onClose(): void;
 }
 
-function Edit({ item, actions, current, onClose }: EditProps) {
-  const [title, setTitle] = useState(item.title);
-  const [day, setDay] = useState(item.dueAt ? localDay(new Date(item.dueAt)) : '');
+/** Everything here saves by itself. */
+function Edit({ item, actions, current }: EditProps) {
   const [step, setStep] = useState('');
-  const save = (e: FormEvent) => {
-    e.preventDefault();
-    if (item.kind !== 'task' || !title.trim()) return;
-    actions.put('tasks', { ...item.task, title: title.trim(), dueAt: endOfDay(day) });
-    onClose();
+  const saveTask = (change: Partial<Task>) => {
+    // As it is by now. A deleted task must not come back.
+    const task = current.current.personal.tasks.find((t) => t.id === item.id);
+    if (task) actions.put('tasks', { ...task, ...change });
   };
   const addStep = (e: FormEvent) => {
     e.preventDefault();
@@ -171,24 +169,44 @@ function Edit({ item, actions, current, onClose }: EditProps) {
   return (
     <div className="edit">
       {item.kind === 'task' && (
-        <form className="row" onSubmit={save}>
-          <input className="grow" aria-label="Title" value={title} onChange={(e) => setTitle(e.target.value)} />
-          <input type="date" aria-label="Due date" value={day} onChange={(e) => setDay(e.target.value)} />
-          <button type="submit">Save</button>
-        </form>
+        <>
+          <TextField label="Title" value={item.title} onSave={(text) => { if (text.trim()) saveTask({ title: text.trim() }); }} />
+          <DateField label="Due date" value={item.dueAt} onSave={(dueAt) => saveTask({ dueAt })} />
+        </>
       )}
+      <div className="field">
+        Priority
+        <PrioritySelect label="Priority" value={item.priority} onChange={(priority) => saveOwn(actions, item, { priority })} />
+      </div>
       <Details item={item} actions={actions} current={current} />
       <form className="row" onSubmit={addStep}>
         <input className="grow" aria-label="New step" placeholder="Add a step" value={step} onChange={(e) => setStep(e.target.value)} />
-        <button type="submit">Add step</button>
+        <button type="submit" className="primary">Add step</button>
       </form>
-      <div className="row">
-        <PrioritySelect label="Priority" value={item.priority} onChange={(priority) => saveOwn(actions, item, { priority })} />
-        {item.kind === 'task' && (
+      {item.kind === 'task' && (
+        <div className="row">
           <ConfirmButton label="Delete task" confirm="Click again to delete" onConfirm={() => actions.remove('tasks', item.id)} />
-        )}
-      </div>
+        </div>
+      )}
     </div>
+  );
+}
+
+function DateField({ label, value, onSave }: { label: string; value: string | null | undefined; onSave(iso: string | null): void }) {
+  // A date input passes through impossible years while one is typed, so it keeps its own text until it is left.
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <label className="field">
+      {label}
+      <input
+        type="date" value={draft ?? (value ? localDay(new Date(value)) : '')} onBlur={() => setDraft(null)}
+        onChange={(e) => {
+          setDraft(e.target.value);
+          const iso = endOfDay(e.target.value);
+          if (iso || !e.target.value) onSave(iso);
+        }}
+      />
+    </label>
   );
 }
 
@@ -207,8 +225,6 @@ function Details({ item, actions, current }: { item: TodoItem; actions: Actions;
   const errorId = useId();
   const [draft, setDraft] = useState<Draft>({});
   const unsaved = useRef(draft);
-  // A date input passes through impossible years while one is typed, so it keeps its own text until it is left.
-  const [target, setTarget] = useState<string | null>(null);
 
   const savePlan = (change: Plan) => {
     const { tasks, marks } = current.current.personal;
@@ -280,17 +296,7 @@ function Details({ item, actions, current }: { item: TodoItem; actions: Actions;
           </select>
         </label>
       )}
-      <label className="field">
-        Target date
-        <input
-          type="date" value={target ?? (targetAt ? localDay(new Date(targetAt)) : '')} onBlur={() => setTarget(null)}
-          onChange={(e) => {
-            setTarget(e.target.value);
-            const iso = endOfDay(e.target.value);
-            if (iso || !e.target.value) savePlan({ targetAt: iso });
-          }}
-        />
-      </label>
+      <DateField label="Target date" value={targetAt} onSave={(iso) => savePlan({ targetAt: iso })} />
       <label className="field">
         Estimate in minutes
         <input

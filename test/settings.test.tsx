@@ -23,6 +23,13 @@ test('has five sections and opens the one in the address', async () => {
   await act(async () => { location.hash = 'appearance'; window.dispatchEvent(new Event('hashchange')); });
   expect(headings()).toEqual(['Appearance']);
 });
+test('lists the courses under Grades, and marks the open one', async () => {
+  await readCourses('Biology', 'History');
+  await openAt('grades/2');
+  expect([...main.querySelectorAll('.under a')].map((a) => a.textContent)).toEqual(['Biology', 'History']);
+  expect([...main.querySelectorAll('nav [aria-current]')].map((a) => a.textContent)).toEqual(['Grades', 'History']);
+  expect(headings()[0]).toBe('History');
+});
 test('opens Personal for an unknown section', async () => {
   await openAt('nothing');
   expect(headings()).toEqual(['Earlier semesters', 'Backup', 'Canvas data']);
@@ -72,6 +79,8 @@ test('weights change the estimate, and say when they do not add up', async () =>
   expect(main.querySelector('[aria-label="Exams weight"]')!.getAttribute('aria-invalid')).toBe('true');
   await until(async () => expect((await grading())[0]!.weights).toMatchObject([{ name: 'Homework', weight: 20 }, { name: 'Exams', weight: 80 }]));
   await click('Clear weights');
+  expect(main.textContent).toContain('Estimate now: 60%');
+  await click('Click again to clear yours');
   expect(main.textContent).toContain('Estimate now: 75%');
 });
 test('cutoffs, credits and earlier semesters change the letter and GPA', async () => {
@@ -98,7 +107,7 @@ test('copies a setup to other courses, warns about unmatched work, and undoes it
   await click('Undo');
   await until(async () => expect((await grading()).map((g) => g.weights.length)).toEqual([0, 0]));
 });
-test('the Grades widget switches between list, graph and GPA from its menu', async () => {
+test('the Grades widget switches between list, graph and GPA, and its menu leads to the weights', async () => {
   await readCourses('Biology');
   await readGrades('1', scored('1', 90, 'Exams'), { ...scored('2', 95, 'Exams'), dueAt: '2026-10-09T00:00:00Z' });
   await openWidget('grades');

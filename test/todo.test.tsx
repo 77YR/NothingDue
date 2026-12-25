@@ -37,7 +37,7 @@ test('edits a task and keeps its other fields', async () => {
   await click('Edit Old');
   await fill('Title', 'New');
   await fill('Due date', '');
-  await click('Save');
+  await click('Close Old');
   await until(async () => expect((await personal()).tasks).toEqual([task('Old', { title: 'New', priority: 'low' })]));
 });
 test('deletes a task only on the second click', async () => {
@@ -108,7 +108,8 @@ test('adds, ticks and removes steps on Canvas work', async () => {
   await fill('New step', 'Outline');
   await click('Add step');
   await until(async () => expect((await personal()).marks).toMatchObject([{ key: KEY, subtasks: [{ title: 'Outline', done: false }] }]));
-  await click('Remove step Outline');
+  await click('Delete step Outline');
+  await click('Click again to delete');
   await until(async () => expect((await personal()).marks).toMatchObject([{ subtasks: [] }]));
 });
 

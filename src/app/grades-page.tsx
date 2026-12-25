@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { courseStyle } from '../colors';
 import { estimateText, number } from '../grade-text';
 import { gpa, gpaHistory, gradedCourses, gradeOf, STANDARD_CUTOFFS, type GradedCourse } from '../grading';
 import type { Cutoff, Profile } from '../personal-store';
@@ -11,6 +12,7 @@ import { CoursePage } from './course-page';
 import { useWorkspaceData } from './data';
 import { EarlierSemesters } from './earlier-semesters';
 import { NumberField } from './number-field';
+import { Sections } from './sections';
 import { useTheme } from './theme';
 import { useHash } from './use-hash';
 
@@ -35,15 +37,10 @@ export function GradesPage() {
   const course = courses.find((c) => c.id === courseId);
   const profile = loaded.personal.profile[0];
   return (
-    <div className="grades">
-      <header>
-        <h1>Grades</h1>
-        <select className="course-choice" aria-label="Page" value={course?.id ?? ''} onChange={(e) => { location.hash = e.target.value; }}>
-          <option value="">Overall GPA</option>
-          {courses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
-        <a className="button" href="settings.html">Settings</a>
-      </header>
+    <Sections
+      title="Grades" current={[course?.id ?? 'overall']}
+      sections={[{ id: 'overall', name: 'Overall GPA' }, ...courses.map((c) => ({ id: c.id, name: c.name, style: courseStyle(loaded.allCanvas, c.id) }))]}
+    >
       {error && <p role="alert">{error}</p>}
       {courses.length === 0 ? (
         <p className="notice">
@@ -57,7 +54,7 @@ export function GradesPage() {
           whatIf={whatIfs[course.id] ?? NO_WHAT_IF} setWhatIf={(next) => setWhatIfs({ ...whatIfs, [course.id]: next })} now={now} actions={actions}
         />
       ) : <Overall courses={courses} profile={profile} whatIfs={whatIfs} plan={plan} setPlan={setPlan} now={now} actions={actions} />}
-    </div>
+    </Sections>
   );
 }
 
@@ -154,8 +151,8 @@ function Overall({ courses, profile, whatIfs, plan, setPlan, now, actions }: Ove
           </table>
         </div>
         <div className="actions">
-          <button type="button" onClick={() => setPlan({ ...plan, added: [...plan.added, { id: crypto.randomUUID(), letter: 'A', credits: 3 }] })}>Add a future course</button>
-          {plan !== NO_PLAN && <button type="button" onClick={() => setPlan(NO_PLAN)}>Reset calculator</button>}
+          <button type="button" className="primary" onClick={() => setPlan({ ...plan, added: [...plan.added, { id: crypto.randomUUID(), letter: 'A', credits: 3 }] })}>Add future course</button>
+          {plan !== NO_PLAN && <button type="button" onClick={() => setPlan(NO_PLAN)}>Clear calculator</button>}
         </div>
         <p className="hero" aria-live="polite">
           <b>{planned === null ? '–' : planned.toFixed(2)}</b> {changed ? 'what-if GPA' : 'same as now, until you try something'}

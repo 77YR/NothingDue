@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { courseStyle } from '../colors';
 import { gradedCourses } from '../grading';
 import type { Layout } from '../personal-store';
 import { WIDGETS } from '../widgets';
@@ -9,6 +10,7 @@ import { useWorkspaceData, type Workspace } from './data';
 import { EarlierSemesters } from './earlier-semesters';
 import { GradeSettings } from './grade-settings';
 import { arrange, cleanLayout, colsFor, MAIN, nudge, removeWidget, setSetting, withArrangement } from './layout';
+import { Sections } from './sections';
 import { THEMES, useTheme } from './theme';
 import { useHash } from './use-hash';
 import { WidgetFields } from './widget-fields';
@@ -27,15 +29,14 @@ export function Settings() {
   if (!loaded) return error && <p role="alert">{error}</p>;
   const data = { ...workspace, loaded };
   const current = SECTIONS.find(([id]) => id === section)?.[0] ?? 'personal';
+  // Only the open Grades section lists the courses.
+  const courses = current === 'grades' ? gradedCourses(loaded.allCanvas, loaded.personal, now) : [];
+  const course = courses.find((c) => c.id === courseId) ?? courses.find((c) => c.assignments.length > 0) ?? courses[0];
+  const sections = SECTIONS.map(([id, name]) => ({
+    id, name, under: id === 'grades' ? courses.map((c) => ({ id: `grades/${c.id}`, name: c.name, style: courseStyle(loaded.allCanvas, c.id) })) : [],
+  }));
   return (
-    <div className="settings">
-      <header>
-        <h1>Settings</h1>
-      </header>
-      <nav aria-label="Settings">
-        {SECTIONS.map(([id, name]) => <a key={id} href={`#${id}`} aria-current={id === current ? 'page' : undefined}>{name}</a>)}
-      </nav>
-      <div className="settings-body">
+    <Sections title="Settings" sections={sections} current={[current, course && `grades/${course.id}`]}>
         {error && <p role="alert">{error}</p>}
         {current === 'personal' && <Personal {...data} />}
         {current === 'appearance' && (
@@ -52,10 +53,9 @@ export function Settings() {
         {current === 'courses' && <CourseSettings raw={loaded.raw} prefs={loaded.personal.coursePrefs} actions={actions} />}
         {current === 'widgets' && <Widgets {...data} now={now} />}
         {current === 'grades' && (
-          <GradeSettings courses={gradedCourses(loaded.allCanvas, loaded.personal, now)} courseId={courseId} actions={actions} />
+          <GradeSettings courses={courses} course={course} actions={actions} />
         )}
-      </div>
-    </div>
+    </Sections>
   );
 }
 

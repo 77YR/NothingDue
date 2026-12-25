@@ -1,6 +1,7 @@
 /* Quick links */
 .links h3 { margin: 12px 0 4px; overflow-wrap: anywhere; }
 .links section:first-child h3 { margin-top: 0; }
+.links .add { margin-top: 12px; }
 .link-info { margin: 0 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .link-error { flex-basis: 100%; margin: 0; }
 .links .canvas-pages { display: flex; flex-wrap: wrap; gap: 4px 16px; }

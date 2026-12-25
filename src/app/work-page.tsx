@@ -1,33 +1,45 @@
 import { Component, useState, type ReactNode } from 'react';
 import { dateTimeText, localDay } from '../dates';
-import type { PersonalData } from '../personal-store';
+import type { PersonalData, PlacedWidget } from '../personal-store';
 import { minutesOn } from '../timer';
 import { CanvasLink } from '../widgets/canvas-link';
 import { ConfirmButton } from '../widgets/confirm-button';
 import { focus } from '../widgets/focus';
 import { links } from '../widgets/links';
 import { notes } from '../widgets/notes';
-import { Segments } from '../widgets/segments';
 import { todo } from '../widgets/todo';
 import type { Actions, WidgetType, WorkspaceData } from '../widgets/types';
 import { useWorkspaceData } from './data';
+import { MAIN, settingsFor } from './layout';
+import { Popover } from './popover';
 import { useTheme } from './theme';
 import { useNow } from './use-now';
+import { menuOptions, OptionFields } from './widget-fields';
+
+/** The id its settings are saved under, beside the layout of the workspace. */
+const WORK = 'work';
 
 /** The timer with the things to work on beside it, and the history of focus time. Needs nothing from Canvas. */
 export function WorkPage() {
   const { loaded, error, actions } = useWorkspaceData();
   const now = useNow();
   useTheme(); // Follows a theme change.
-  const [sound, setSound] = useState<string | null>(null);
   if (!loaded) return error && <p role="alert">{error}</p>;
   const data = { ...loaded, now };
-  // Starts as the timer on the workspace is set. A change here lasts while the page is open.
-  const savedSound = loaded.personal.layouts.flatMap((l) => l.widgets ?? []).find((w) => w.type === 'focus')?.settings?.sound;
-  const soundNow = sound ?? (savedSound === 'off' ? 'off' : 'on');
-  const view = (type: WidgetType, overrides?: Record<string, string>) => (
-    <Reused type={type} overrides={overrides} data={data} actions={actions} />
-  );
+  const own = loaded.personal.layouts.find((l) => l.id === WORK)?.widgets ?? [];
+  const onWorkspace = loaded.personal.layouts.find((l) => l.id === MAIN)?.widgets ?? [];
+  const part = (type: WidgetType, name: string, defaults: Record<string, string> = {}) => {
+    const widget: PlacedWidget = {
+      id: type.type, type: type.type, x: 0, y: 0, w: type.size.w, h: type.size.h,
+      settings: { ...defaults, ...own.find((w) => w.type === type.type)?.settings },
+    };
+    const save = (key: string, value: string) => actions.put('layouts', {
+      id: WORK, grid: 3, widgets: [...own.filter((w) => w.type !== type.type), { ...widget, settings: { ...widget.settings, [key]: value } }],
+    });
+    return <WidgetPart type={type} name={name} settings={settingsFor(widget, type, data)} data={data} actions={actions} onSetting={save} />;
+  };
+  // Until it is set here, the timer sounds as the one on the workspace does.
+  const sound = onWorkspace.find((w) => w.type === 'focus')?.settings?.sound;
   return (
     <div className="work">
       <header>
@@ -42,18 +54,12 @@ export function WorkPage() {
       )}
       <div className="work-columns">
         <div>
-          <Part name="Focus timer">
-            {view(focus, { sound: soundNow })}
-            <div className="field">
-              Sound
-              <Segments label="Sound" value={soundNow} onChange={setSound} choices={[{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }]} />
-            </div>
-          </Part>
-          <Part name="Tasks">{view(todo, { source: 'personal' })}</Part>
+          {part(focus, 'Focus timer', sound ? { sound } : {})}
+          {part(todo, 'Tasks', { source: 'personal' })}
         </div>
         <div>
-          <Part name="Notes"><div className="work-notes">{view(notes)}</div></Part>
-          <Part name="Quick links">{view(links)}</Part>
+          {part(notes, 'Notes')}
+          {part(links, 'Quick links')}
         </div>
       </div>
       <History data={data} actions={actions} />
@@ -61,30 +67,33 @@ export function WorkPage() {
   );
 }
 
-const Part = ({ name, children }: { name: string; children: ReactNode }) => (
+const Part = ({ name, menu, children }: { name: string; menu?: ReactNode; children: ReactNode }) => (
   <section className="group">
-    <h2>{name}</h2>
+    <div className="part-bar"><h2>{name}</h2>{menu}</div>
     {children}
   </section>
 );
 
-interface ReusedProps {
+interface PartProps {
   type: WidgetType;
-  overrides?: Record<string, string>;
+  name: string;
+  settings: Record<string, string>;
   data: WorkspaceData;
   actions: Actions;
+  onSetting(key: string, value: string): void;
 }
 
-/** A widget's contents outside the grid. Settings changed in it last while the page is open. */
-function Reused({ type, overrides, data, actions }: ReusedProps) {
-  const [chosen, setChosen] = useState<Record<string, string>>({});
-  const settings = { ...Object.fromEntries(type.options.map((o) => [o.key, o.default])), ...overrides, ...chosen };
+/** A widget outside the grid, with the same menu as on the workspace apart from its size. */
+function WidgetPart({ type, name, settings, data, actions, onSetting }: PartProps) {
+  const menu = menuOptions(type).length > 0 && (
+    <Popover label="⋮" name={`${name} options`} buttonClass="icon"><OptionFields type={type} settings={settings} data={data} onSetting={onSetting} /></Popover>
+  );
   return (
-    <div className="work-view">
-      <CrashGuard>
-        <type.View data={data} settings={settings} actions={actions} onSetting={(key, value) => setChosen((old) => ({ ...old, [key]: value }))} />
-      </CrashGuard>
-    </div>
+    <Part name={name} menu={menu}>
+      <div className={`work-view work-${type.type}`}>
+        <CrashGuard><type.View data={data} settings={settings} actions={actions} onSetting={onSetting} /></CrashGuard>
+      </div>
+    </Part>
   );
 }
 
@@ -155,7 +164,7 @@ function History({ data: { personal, allCanvas, now }, actions }: { data: Worksp
                       <span className="detail">{dateTimeText(s.startedAt)} · {s.minutes} min</span>
                     </span>
                     <ConfirmButton
-                      label={`Delete session of ${dateTimeText(s.startedAt)}`} confirm="Click again to delete"
+                      className="quiet" label="Delete" name={`Delete session of ${dateTimeText(s.startedAt)}`} confirm="Click again to delete"
                       onConfirm={() => actions.remove('sessions', s.id)}
                     />
                   </li>
