@@ -1,3 +1,4 @@
+import { CanvasLink } from './canvas-link';
 import { courseStyle } from '../colors';
 import { relativeDay } from '../dates';
 import { buildView } from '../view';
@@ -11,15 +12,15 @@ function Courses({ data, settings }: WidgetProps) {
       <ul className={settings.view === 'cards' ? 'cards' : undefined}>
         {courses.map((c) => (
           <li key={c.id} style={courseStyle(data.canvas, c.id)}>
-            <strong className="course">{c.courseUrl ? <a href={c.courseUrl}>{c.name}</a> : c.name}</strong>
+            <strong className="course">{c.courseUrl ? <CanvasLink href={c.courseUrl}>{c.name}</CanvasLink> : c.name}</strong>
             {c.next && (
-              <span className="detail">Next: <a href={c.next.url}>{c.next.title}</a>, {relativeDay(c.next.dueAt!, data.now)}</span>
+              <span className="detail">Next: <CanvasLink href={c.next.url}>{c.next.title}</CanvasLink>, {relativeDay(c.next.dueAt!, data.now)}</span>
             )}
             <span className="detail">
               {[c.freshness, c.partial && 'one grading period only', c.problem].filter(Boolean).join(' · ')}
             </span>
             {c.gradesUrl && (
-              <span className="detail"><a href={c.assignmentsUrl!}>Assignments</a> · <a href={c.gradesUrl}>Grades</a></span>
+              <span className="detail"><CanvasLink href={c.assignmentsUrl!}>Assignments</CanvasLink> · <CanvasLink href={c.gradesUrl}>Grades</CanvasLink></span>
             )}
           </li>
         ))}

@@ -1,5 +1,6 @@
 import { Component, useEffect, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { GridLayout, useContainerWidth } from 'react-grid-layout';
+import { CanvasLink } from '../widgets/canvas-link';
 import type { Box, Layout, PlacedWidget } from '../personal-store';
 import { WIDGETS } from '../widgets';
 import { ConfirmButton } from '../widgets/confirm-button';
@@ -57,7 +58,7 @@ export function App() {
       {error && <p role="alert">{error}</p>}
       {!loaded.canvas && (
         <p className="notice">
-          Nothing read yet. Open your <a href={`${CANVAS_ORIGIN}/courses`}>Canvas Courses page</a>, then the Grades page of
+          Nothing read yet. Open your <CanvasLink href={`${CANVAS_ORIGIN}/courses`}>Canvas Courses page</CanvasLink>, then the Grades page of
           each course.
         </p>
       )}

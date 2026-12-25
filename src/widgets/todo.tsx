@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { CanvasLink } from './canvas-link';
 import { endOfDay, localDay } from '../dates';
 import type { Priority, Subtask } from '../personal-store';
 import { buildTodo, PRIORITIES, type TodoItem } from '../todo';
@@ -88,7 +89,7 @@ function Row({ item, actions, editing, onEdit }: RowProps) {
       <div className="row">
         <input type="checkbox" aria-label={`Done: ${item.title}`} checked={item.ticked} onChange={(e) => saveOwn(actions, item, { done: e.target.checked })} />
         <span className="grow">
-          {item.kind === 'canvas' ? <a href={item.url}>{item.title}</a> : item.title}
+          {item.kind === 'canvas' ? <CanvasLink href={item.url}>{item.title}</CanvasLink> : item.title}
           {(item.overdue || detail) && (
             <span className="detail">{item.overdue && <span className="badge">Overdue</span>}{detail}</span>
           )}

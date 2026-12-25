@@ -2,7 +2,7 @@
 // Usage: node e2e/run.mjs chromium|firefox   (CHROME_PATH / FIREFOX_PATH choose the browser)
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, appendFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -325,12 +325,22 @@ try {
     await go('a[href="newtab.html"]', 'Open your Canvas Courses page');
     if (!firefox) await shows(tab, 'Buy lab coat');
   });
-  if (!firefox) await step("Settings opens from Chrome's own New Tab page", async () => {
+  await step('leaves the New Tab page alone', async () => {
+    assert.equal(JSON.parse(readFileSync(join(ext, 'manifest.json'), 'utf8')).chrome_url_overrides, undefined);
+    if (firefox) return;
     const p = await browser.newPage();
     await p.goto('chrome://newtab');
+    assert.equal(await p.$('#settings'), null);
+    await p.close();
+  });
+  if (!firefox) await step('the toolbar button opens the workspace in a new tab', async () => {
+    const before = (await browser.pages()).length;
+    const worker = await (await browser.waitForTarget((t) => t.type() === 'service_worker')).worker();
+    const opened = browser.waitForTarget((t) => t.type() === 'page' && t.url() === listUrl && t !== tab.page.target());
+    await worker.evaluate('chrome.action.onClicked.dispatch({})');
+    const p = await (await opened).page();
     await p.waitForSelector('#settings');
-    await p.click('#settings');
-    await p.waitForFunction(() => document.querySelector('h1')?.textContent === 'Settings');
+    assert.equal((await browser.pages()).length, before + 1);
     await p.close();
   });
   if (!firefox) await step('opens quickly with 500 assignments', async () => {

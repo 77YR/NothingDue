@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { CanvasLink } from './canvas-link';
 import { courseStyle } from '../colors';
 import { dateText } from '../dates';
 import { gpa, gpaHistory, gradedCourses, gradeOf, type CourseGrade, type GradedCourse } from '../grading';
@@ -40,7 +41,7 @@ function Grades({ data, settings }: WidgetProps) {
         const grade = gradeOf(course);
         return (
           <section key={course.id} style={courseStyle(canvas, course.id)}>
-            <h3 className="course">{gradesUrl ? <a href={gradesUrl}>{course.name}</a> : course.name}</h3>
+            <h3 className="course">{gradesUrl ? <CanvasLink href={gradesUrl}>{course.name}</CanvasLink> : course.name}</h3>
             {grade.percent !== null && <span className="estimate">Estimate <span className="mono">{estimateText(grade)}</span></span>}
             <span className="detail">{freshness}</span>
             {!graded ? <p className="detail">{unread ? "Open this course's Grades page to read its scores." : 'Nothing graded yet.'}</p>
@@ -67,7 +68,7 @@ function CourseList({ assignments }: { assignments: AssignmentRecord[] }) {
         return text && (
           <li key={a.key} className="row">
             <span className="grow">
-              <a href={`${a.origin}/courses/${a.courseId}/assignments/${a.id}`}>{a.title}</a>
+              <CanvasLink href={`${a.origin}/courses/${a.courseId}/assignments/${a.id}`}>{a.title}</CanvasLink>
               {a.dueAt && <span className="detail">Due {dateText(a.dueAt)}</span>}
             </span>
             <span className="mono">{text}</span>

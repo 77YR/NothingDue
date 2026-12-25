@@ -36,7 +36,7 @@ async function save(message: unknown, sender: chrome.runtime.MessageSender): Pro
   return true;
 }
 
-// Some browsers, such as Zen, do not show New Tab pages by default. The toolbar button always works.
+// The toolbar button is how the workspace opens. The browser's own New Tab page is left alone.
 chrome.action.onClicked.addListener(() => {
   chrome.tabs.create({ url: chrome.runtime.getURL('newtab.html') });
 });

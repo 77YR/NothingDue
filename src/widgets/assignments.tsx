@@ -1,3 +1,4 @@
+import { CanvasLink } from './canvas-link';
 import { dateTimeText, daysUntil, relativeDay } from '../dates';
 import { buildView, courseChoices, type GroupName, type ViewItem } from '../view';
 import { courseStyle } from '../colors';
@@ -29,7 +30,7 @@ function Assignments({ data, settings, onSetting }: WidgetProps) {
           <li key={item.url} className="dated" style={courseStyle(data.canvas, item.courseId)}>
             <DateTile iso={item.dueAt} />
             <span className="grow">
-            <a href={item.url}>{item.title}</a>
+            <CanvasLink href={item.url}>{item.title}</CanvasLink>
             <span className="detail">
               {[
                 item.course, item.dueAt && dateTimeText(item.dueAt),

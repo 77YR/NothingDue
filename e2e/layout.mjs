@@ -246,6 +246,19 @@ try {
     const text = await page.$eval('[data-widget=grades] .widget-body', (e) => e.innerText);
     assert.ok(text.includes('World History') && !text.includes('Organic'), text);
   });
+  await step('Canvas links open in a new tab', async () => {
+    const here = page.url();
+    const outside = await page.$$eval('main a', (all) => all.filter((a) => !a.href.startsWith(location.origin)).map((a) => a.target));
+    assert.ok(outside.length > 5 && outside.every((t) => t === '_blank'), `targets: ${outside}`);
+    const opened = new Promise((r) => page.once('popup', r));
+    await page.$eval('[data-widget=assignments] li a', (a) => a.scrollIntoView({ block: 'center' }));
+    await page.click('[data-widget=assignments] li a');
+    const tab = await opened;
+    assert.equal(page.url(), here);
+    await tab.close();
+    await page.bringToFront();
+    await page.evaluate(() => scrollTo(0, 0));
+  });
   await step('a narrow window has its own arrangement', async () => {
     await width(760);
     const narrow = await settled();

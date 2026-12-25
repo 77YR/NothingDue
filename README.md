@@ -3,7 +3,7 @@ CANVAS_URL=https://utdallas.instructure.com/
 # Canvas Done Better
 
 A browser extension for Chrome and Firefox-based browsers. It saves the Canvas pages you open and shows
-them on a New Tab workspace of widgets you arrange yourself, including offline. The widgets are To-do,
+them in a workspace of widgets you arrange yourself, including offline. The widgets are To-do,
 Assignments, Courses, Calendar, Notes and Grades.
 
 It reads two pages: Courses, and each course's classic Grades page. It makes no requests to Canvas, reads no cookies,
@@ -22,7 +22,8 @@ Needs Node 22.1 or later. The Canvas address is in `canvas.config.json`.
   select `dist/firefox/manifest.json`. A temporary add-on and its data are removed when the browser closes. To keep it,
   install a signed version instead, as below.
 
-Then open your Canvas Courses page and the Grades page of each course. Open a new tab, or click the toolbar button.
+Then open your Canvas Courses page and the Grades page of each course. Click the extension's toolbar button to open
+your workspace. In Chrome, use the puzzle icon to pin the button. Your New Tab page stays as it is.
 
 ## Arrange the workspace
 

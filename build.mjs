@@ -18,12 +18,11 @@ const common = {
   manifest_version: 3,
   name: 'Canvas Done Better',
   version,
-  description: 'Saves the Canvas Courses and Grades pages you open, on this device only, and lists them on the New Tab page.',
+  description: 'Saves the Canvas Courses and Grades pages you open, on this device only, and shows them in a workspace.',
   // Keeps the browser from evicting saved notes and tasks when the disk is nearly full.
   permissions: ['unlimitedStorage'],
-  action: { default_title: 'Open Canvas list' },
+  action: { default_title: 'Open your workspace' },
   options_ui: { page: 'settings.html', open_in_tab: true },
-  chrome_url_overrides: { newtab: 'newtab.html' },
   content_scripts: [
     { matches: [`${site}/courses`, `${site}/courses?*`, `${site}/courses/*/grades*`], js: ['content.js'] },
   ],

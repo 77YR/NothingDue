@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CanvasLink } from './canvas-link';
 import { itemsByDay, monthWeeks, weeksFrom } from '../calendar';
 import { courseStyle } from '../colors';
 import { localDay } from '../dates';
@@ -87,7 +88,7 @@ function Day({ day, items }: { day: string; items: TodoItem[] }) {
       <ul>
         {items.map((item) => (
           <li key={item.id}>
-            {item.kind === 'canvas' ? <a href={item.url}>{item.title}</a> : item.title}
+            {item.kind === 'canvas' ? <CanvasLink href={item.url}>{item.title}</CanvasLink> : item.title}
             <span className="detail">
               {[
                 item.kind === 'canvas' ? item.course : 'My task',
