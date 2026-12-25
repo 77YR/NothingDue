@@ -3,7 +3,8 @@
 .links section:first-child h3 { margin-top: 0; }
 .link-info { margin: 0 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .link-error { flex-basis: 100%; margin: 0; }
-.links form select { min-width: 0; max-width: 100%; }
+.links .canvas-pages { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.links .canvas-pages li { padding: 4px 0; border: 0; }
 
 /* The file button's text does not fit beside its label on a narrow page. */
 .group .field input[type='file'] { flex: 0 1 60%; min-width: 0; }

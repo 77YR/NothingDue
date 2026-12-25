@@ -38,6 +38,7 @@ your workspace. In Chrome, use the puzzle icon to pin the button. Your New Tab p
   Its button opens the Grades pages that are more than a day old in new tabs, where they are read as usual.
 - **To-do:** "Edit" adds your own target date, estimate, notes and steps. They never change the Canvas due date.
 - **Work page:** the "Work" button. A focus timer with breaks, your tasks, notes and quick links, and a history of your focus time.
+- **Quick links:** the common Canvas pages are always there. Add your own below them.
 - **Backup:** saves what you made to a file, and loads it in another browser. The file is not encrypted and has no Canvas data.
 - **Grades page:** the "Grades" button. It starts on your overall GPA, and the drop-down has a page for each course. Each page has a
   graph, a calculator, what-if scores and "What do I need?". A course page ends with that course's weights and cutoffs, the same

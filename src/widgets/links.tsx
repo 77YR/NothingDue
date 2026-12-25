@@ -1,10 +1,16 @@
 import { useId, useState, type FormEvent } from 'react';
+import { CanvasLink } from './canvas-link';
 import { courseStyle } from '../colors';
 import type { QuickLink } from '../personal-store';
 import { safeUrl } from '../urls';
 import { courseChoices } from '../view';
 import { ConfirmButton } from './confirm-button';
 import type { Actions, WidgetProps, WidgetType, WorkspaceData } from './types';
+
+/** Always there. Every Canvas has these pages. */
+const CANVAS_PAGES: [name: string, path: string][] = [
+  ['Dashboard', '/'], ['Courses', '/courses'], ['Grades', '/grades'], ['Calendar', '/calendar'], ['Inbox', '/conversations'],
+];
 
 export interface Course {
   /** The `key` of its CourseRecord. */
@@ -50,19 +56,15 @@ export function CourseSelect({ data, label, none, value, onChange }: CourseSelec
 }
 
 interface FormProps {
-  data: WorkspaceData;
   actions: Actions;
   /** The link being edited. Left out to add one. */
   link?: QuickLink;
-  /** The course a new link starts in. */
-  courseKey?: string | null;
   onDone?(): void;
 }
 
-function LinkForm({ data, actions, link, courseKey = null, onDone }: FormProps) {
+function LinkForm({ actions, link, onDone }: FormProps) {
   const [url, setUrl] = useState(link?.url ?? '');
   const [title, setTitle] = useState(link?.title ?? '');
-  const [course, setCourse] = useState(link ? link.courseKey : courseKey);
   const [bad, setBad] = useState(false);
   const errorId = useId();
   const save = (e: FormEvent) => {
@@ -71,13 +73,12 @@ function LinkForm({ data, actions, link, courseKey = null, onDone }: FormProps) 
     setBad(!safe);
     if (!safe) return;
     actions.put('links', {
-      id: link?.id ?? crypto.randomUUID(), title: title.trim() || new URL(safe).host, url: safe, courseKey: course,
+      id: link?.id ?? crypto.randomUUID(), title: title.trim() || new URL(safe).host, url: safe, courseKey: link?.courseKey ?? null,
       createdAt: link?.createdAt ?? new Date().toISOString(),
     });
     if (!link) {
       setUrl('');
       setTitle('');
-      setCourse(courseKey);
     }
     onDone?.();
   };
@@ -90,7 +91,6 @@ function LinkForm({ data, actions, link, courseKey = null, onDone }: FormProps) 
       />
       {bad && <p className="warning link-error" role="alert" id={errorId}>Enter a web address, such as example.com. Only http and https links can be saved.</p>}
       <input className="grow" aria-label="Link name" placeholder="Name (optional)" value={title} onChange={(e) => setTitle(e.target.value)} />
-      <CourseSelect data={data} label="Link course" none="General" value={course} onChange={setCourse} />
       <button type="submit" className="primary">{link ? 'Save' : 'Add link'}</button>
     </form>
   );
@@ -104,34 +104,35 @@ interface Group {
   links: QuickLink[];
 }
 
-/** General first, then courses by name, then links whose course is not saved any more. */
-function groupsOf(data: WorkspaceData, filter: string): Group[] {
+/** The student's links first, then by course for those that have one, then those whose course is not saved any more. */
+function groupsOf(data: WorkspaceData): Group[] {
   const { listed, known } = coursesOf(data);
   const links = [...data.personal.links].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  const general = { id: 'general', name: 'General', info: '', links: links.filter((l) => !l.courseKey) };
+  const general = { id: 'general', name: 'My links', info: '', links: links.filter((l) => !l.courseKey) };
   const courses = [...known.values()].sort((a, b) => a.name.localeCompare(b.name)).map((c) => ({
     id: c.key, name: c.name, courseId: c.id,
     info: data.personal.coursePrefs.find((p) => p.key === c.key)?.info.trim() ?? '',
     links: links.filter((l) => l.courseKey === c.key),
   }));
   const other = { id: 'other', name: 'Other courses', info: '', links: links.filter((l) => l.courseKey && !known.has(l.courseKey)) };
-  if (filter === 'general') return general.links.length ? [general] : [];
   // A hidden course's details stay out of the list unless the student saved a link for it.
   const shown = new Set(listed.map((c) => c.key));
   const filled = courses.filter((c) => c.links.length > 0 || (c.info && shown.has(c.id)));
-  if (filter !== 'all') return filled.filter((c) => c.courseId === filter);
   return [general, ...filled, other].filter((g: Group) => g.links.length > 0 || g.info);
 }
 
-function Links({ data, settings, actions }: WidgetProps) {
-  const filter = settings.course ?? 'all';
+function Links({ data, actions }: WidgetProps) {
   const [editing, setEditing] = useState<string | null>(null);
   const [startOpen] = useState(() => data.personal.links.length === 0);
-  const groups = groupsOf(data, filter);
-  const courseKey = coursesOf(data).listed.find((c) => c.id === filter)?.key ?? null;
+  const groups = groupsOf(data);
   return (
     <div className="links">
-      {groups.length === 0 && <p className="detail">No links yet.</p>}
+      <section>
+        <h3>Canvas</h3>
+        <ul className="canvas-pages">
+          {CANVAS_PAGES.map(([name, path]) => <li key={path}><CanvasLink href={CANVAS_ORIGIN + path}>{name}</CanvasLink></li>)}
+        </ul>
+      </section>
       {groups.map((group) => (
         <section key={group.id}>
           <h3 className={group.courseId ? 'course' : undefined} style={group.courseId ? courseStyle(data.allCanvas, group.courseId) : undefined}>
@@ -159,7 +160,7 @@ function Links({ data, settings, actions }: WidgetProps) {
                   </div>
                   {open && (
                     <div className="edit">
-                      <LinkForm data={data} actions={actions} link={link} onDone={() => setEditing(null)} />
+                      <LinkForm actions={actions} link={link} onDone={() => setEditing(null)} />
                       <div className="row">
                         <ConfirmButton label="Delete link" confirm="Click again to delete" onConfirm={() => actions.remove('links', link.id)} />
                       </div>
@@ -173,7 +174,7 @@ function Links({ data, settings, actions }: WidgetProps) {
       ))}
       <details open={startOpen}>
         <summary>Add a link</summary>
-        <LinkForm key={filter} data={data} actions={actions} courseKey={courseKey} />
+        <LinkForm actions={actions} />
       </details>
     </div>
   );
@@ -182,13 +183,8 @@ function Links({ data, settings, actions }: WidgetProps) {
 export const links: WidgetType = {
   type: 'links',
   name: 'Quick links',
-  description: 'Web addresses you use often.',
+  description: 'Common Canvas pages and web addresses you use often.',
   size: { w: 4, h: 3, minW: 3, minH: 2, maxW: 12, maxH: 8 },
-  options: [
-    {
-      key: 'course', label: 'Course', default: 'all',
-      choices: (data) => [{ value: 'all', label: 'All' }, { value: 'general', label: 'General' }, ...courseChoices(data).slice(1)],
-    },
-  ],
+  options: [],
   View: Links,
 };
