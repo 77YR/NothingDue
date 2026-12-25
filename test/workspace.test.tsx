@@ -58,10 +58,6 @@ test('goes in reading order and shows a widget of an unknown type', async () => 
   expect(shown()).toEqual(['courses', 'later']);
   expect(main.textContent).toContain('does not have this widget');
 });
-test('the Grades menu opens its part of the Settings page', async () => {
-  await openWidget('grades');
-  expect(main.querySelector('[aria-label="Grades settings"]')?.getAttribute('href')).toBe('settings.html#grades');
-});
 test('one crashing widget does not take down the others', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   vi.spyOn(WIDGETS.find((w) => w.type === 'courses')!, 'View', 'get').mockReturnValue(() => { throw new Error('broken'); });

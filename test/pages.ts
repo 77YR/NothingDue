@@ -20,6 +20,8 @@ interface MockAssignment {
   shown?: string;
   hidden?: boolean;
   whatIf?: string;
+  group?: string;
+  omitted?: boolean;
 }
 
 const page = (env: object, body: string) => `<!DOCTYPE html><html><head><script>
@@ -65,13 +67,13 @@ const esc = (s: string) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;');
 
 export function gradesPage(
   assignments: MockAssignment[] = defaults,
-  opts: { studentId?: string; period?: string | null; table?: boolean; env?: object } = {},
+  opts: { studentId?: string; period?: string | null; table?: boolean; env?: object; groups?: Record<string, object> } = {},
 ) {
   const { studentId = '7', period, table = true } = opts;
   const rows = assignments.map(
     (a) => `<tr class="student_assignment ${a.excused ? 'excused' : ''}" id="submission_${a.id}">
       <th class="title" scope="row"><a href="/courses/101/assignments/${a.id}/submissions/7">${esc(a.title)}</a>
-        <div class="context">Homework</div></th>
+        <div class="context">${esc(a.group ?? 'Homework')}</div></th>
       <td class="due"> Jan 5 by 11:59pm </td>
       <td class="submitted"> ${a.submitted ?? ''} </td>
       <td class="status">${a.pill ? `<span class="submission-${a.pill}-pill"></span>` : ''}</td>
@@ -88,12 +90,16 @@ export function gradesPage(
       current_user_id: '7',
       student_id: studentId,
       ...(period === undefined ? {} : { current_grading_period_id: period, grading_periods: [{ id: '3' }] }),
-      assignment_groups: [
-        {
-          id: '1',
-          assignments: assignments.filter((a) => a.inData !== false).map((a) => ({ id: a.id, due_at: a.dueAt ?? null, points_possible: a.points ?? 10 })),
-        },
-      ],
+      group_weighting_scheme: opts.groups ? 'percent' : null,
+      assignment_groups: [...new Set(assignments.map((a) => a.group ?? 'Homework'))].map((name, i) => ({
+        id: String(i + 1),
+        rules: {},
+        group_weight: 0,
+        ...opts.groups?.[name],
+        assignments: assignments.filter((a) => a.inData !== false && (a.group ?? 'Homework') === name).map((a) => ({
+          id: a.id, due_at: a.dueAt ?? null, points_possible: a.points ?? 10, omit_from_final_grade: a.omitted ?? false,
+        })),
+      })),
       submissions: [
         { submission_comments: [{ comment: 'private note; }\n</script>' }] },
         // Canvas leaves the score out while the grade is hidden.

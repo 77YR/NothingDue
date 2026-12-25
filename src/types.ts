@@ -32,6 +32,17 @@ export interface Grade {
   text: string | null;
 }
 
+/** The kind of work an assignment belongs to, such as Homework, with the course's rules for it. */
+export interface AssignmentGroup {
+  name: string;
+  /** Percent of the course grade. Null when the course does not weight its groups. */
+  weight: number | null;
+  dropLowest: number;
+  dropHighest: number;
+  /** Assignment ids. */
+  neverDrop: string[];
+}
+
 export interface AssignmentFields {
   id: string;
   title: string;
@@ -40,6 +51,10 @@ export interface AssignmentFields {
   status: SubmissionStatus;
   /** Undefined when the page did not say, or was read before scores were saved. */
   grade?: Grade | undefined;
+  /** Undefined when the page did not say, or was read before groups were saved. */
+  group?: AssignmentGroup | undefined;
+  /** The instructor left it out of the course grade. */
+  omitted?: boolean | undefined;
 }
 
 export interface CoursesRead {

@@ -30,7 +30,11 @@ Then open your Canvas Courses page and the Grades page of each course. Open a ne
 - **Resize:** drag its right edge, bottom edge or bottom right corner, or use the width and height buttons in its ⋮ menu.
 - **Keyboard:** focus the dots beside the title. Arrow keys move the widget, Shift and arrow keys resize it.
 - **Add or reset:** "Add widgets". To remove a widget, use its ⋮ menu. "Settings" opens a page with
-  the color themes, every widget's settings and "Clear Canvas data". The Grades ⋮ button goes straight to its part of that page.
+  four sections: Personal (earlier semesters, "Clear Canvas data"), Appearance, Widgets and Grades.
+- **Grades:** the ⋮ menu switches between List, Graph and GPA. "Weights" opens Settings, Grades, where you set each course's
+  weights, dropped scores, letter cutoffs and credit hours, and copy them to other courses. Weights that Canvas shows are filled in.
+  Course grades and the GPA are estimates from graded work. The GPA graph goes by due dates, because Canvas does not say when
+  work was graded.
 
 Wide windows have 12 columns, windows under about 1000 pixels have 6, and very narrow ones have 1. Each remembers its own arrangement.
 

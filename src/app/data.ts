@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { UPDATED_CHANNEL } from '../channel';
-import { loadPersonal, openPersonal, put, remove, type PersonalData, type PersonalStore } from '../personal-store';
+import { KEY_PATHS, loadPersonal, openPersonal, put, remove, type PersonalData, type PersonalStore } from '../personal-store';
 import { clearAll, loadLatestUser, openStore, type CachedData } from '../store';
 import type { Actions } from '../widgets/types';
 
@@ -9,8 +9,7 @@ interface Loaded {
   personal: PersonalData;
 }
 
-const KEYS = { tasks: 'id', marks: 'key', notes: 'id', layouts: 'id' } as const;
-const keyOf = (store: PersonalStore, record: object) => (record as Record<string, string>)[KEYS[store]];
+const keyOf = (store: PersonalStore, record: object) => (record as Record<string, string>)[KEY_PATHS[store]];
 
 async function using<T>(open: () => Promise<IDBDatabase>, run: (db: IDBDatabase) => Promise<T>): Promise<T> {
   const db = await open();

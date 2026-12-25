@@ -7,5 +7,6 @@ const COUNT = 8;
 export function courseStyle(canvas: CachedData | null, courseId: string): CSSProperties {
   const ids = [...new Set([...(canvas?.courses ?? []).map((c) => c.id), ...(canvas?.assignments ?? []).map((a) => a.courseId)])]
     .sort((a, b) => Number(a) - Number(b));
-  return { '--c': `var(--course-${Math.max(0, ids.indexOf(courseId)) % COUNT})` } as CSSProperties;
+  const slot = Math.max(0, ids.indexOf(courseId)) % COUNT;
+  return { '--c': `var(--course-${slot})`, '--mark': `var(--mark-${slot})` } as CSSProperties;
 }

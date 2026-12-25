@@ -10,7 +10,7 @@ const type: WidgetType = {
   type: 'demo', name: 'Demo', description: '', size: { w: 4, h: 4, minW: 2, minH: 3, maxW: 6, maxH: 8 }, View: () => null,
   options: [{ key: 'show', label: 'Show', default: 'all', choices: [{ value: 'all', label: 'All' }, { value: 'open', label: 'Open' }] }],
 };
-const data = { canvas: null, personal: { tasks: [], marks: [], notes: [], layouts: [] }, now: new Date() };
+const data = { canvas: null, personal: { tasks: [], marks: [], notes: [], layouts: [], grading: [], profile: [] }, now: new Date() };
 const widget = (over: Partial<PlacedWidget> = {}): PlacedWidget => ({ id: 'a', type: 'demo', x: 0, y: 0, w: 4, h: 4, settings: {}, ...over });
 const layout = (...widgets: PlacedWidget[]): Layout => ({ id: 'main', grid: 3, widgets });
 const clean = (...widgets: unknown[]) => cleanLayout({ id: 'main', grid: 3, widgets }, [type]).widgets;

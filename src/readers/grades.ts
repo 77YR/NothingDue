@@ -1,4 +1,4 @@
-import type { AssignmentFields, Grade } from '../types';
+import type { AssignmentFields, AssignmentGroup, Grade } from '../types';
 import { asId, text } from './page-data';
 import { PageRejected, type PageReader } from './reader';
 
@@ -20,6 +20,7 @@ function readAssignments(doc: Document, env: Env): AssignmentFields[] {
   if (!table) throw new PageRejected();
   const dueDates = embeddedDueDates(env);
   const gradeOf = gradeReader(env);
+  const groupOf = groupReader(env);
   // Group and course totals share the prefix but have no numeric id.
   const rows = [...table.querySelectorAll('tr[id^="submission_"]')].filter((r) => asId(assignmentId(r)));
   const assignments = rows.map((row): AssignmentFields => {
@@ -40,6 +41,7 @@ function readAssignments(doc: Document, env: Env): AssignmentFields[] {
         excused: row.classList.contains('excused'),
       },
       grade: gradeOf(id, row),
+      ...groupOf(id, row),
     };
   });
   // Rows and data that share nothing mean one of them has changed shape.
@@ -96,6 +98,29 @@ function gradeReader(env: Env): (id: string, row: Element) => Grade | undefined 
       hidden,
       text: hidden ? null : letter ? letter.slice(0, 100) : whatIf || shown === '' || shown === '-' || shown.length > 100 || NUMBER.test(shown) ? null : shown,
     };
+  };
+}
+
+const count = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : 0);
+
+/** The name is in the row, the weight and drop rules in the page's data. Like scores, they are an extra. */
+function groupReader(env: Env): (id: string, row: Element) => Pick<AssignmentFields, 'group' | 'omitted'> {
+  const weighted = env.group_weighting_scheme === 'percent';
+  const byAssignment = new Map((env.assignment_groups as (Env & { assignments: Env[] })[]).flatMap((group) =>
+    group.assignments.map((a) => [asId(a.id), { group, omitted: a.omit_from_final_grade === true }] as const)));
+  return (id, row) => {
+    const name = text(row.querySelector('th.title .context'));
+    const found = byAssignment.get(id);
+    if (!found || !name || name.length > 200) return {};
+    const rules = (found.group.rules ?? {}) as Env;
+    const group: AssignmentGroup = {
+      name,
+      weight: weighted ? numberOrNull(found.group.group_weight) : null,
+      dropLowest: count(rules.drop_lowest),
+      dropHighest: count(rules.drop_highest),
+      neverDrop: Array.isArray(rules.never_drop) ? rules.never_drop.map(asId).filter((v) => v !== null) : [],
+    };
+    return { group, omitted: found.omitted };
   };
 }
 

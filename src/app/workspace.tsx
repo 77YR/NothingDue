@@ -170,14 +170,12 @@ function Frame({ widget, data, actions, position, resizing, onNudge, onRemove, o
         </button>
         <h2>{name}</h2>
         <span className="no-drag">
-          {type?.menuOnSettingsPage ? (
-            <a className="button icon" href={`settings.html#${encodeURIComponent(widget.id)}`} aria-label={`${name} settings`} title={`${name} settings`}>⋮</a>
-          ) : <Popover label="⋮" name={`${name} options`} buttonClass="icon">
+          <Popover label="⋮" name={`${name} options`} buttonClass="icon">
             <WidgetFields
               widget={widget} type={type} data={data} position={position}
               onNudge={onNudge} onRemove={onRemove} onSetting={onSetting}
             />
-          </Popover>}
+          </Popover>
         </span>
       </div>
       <div className="widget-body">

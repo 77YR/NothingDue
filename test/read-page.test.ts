@@ -38,19 +38,29 @@ describe('Courses page', () => {
 describe('Grades page', () => {
   test('joins visible rows with exact embedded due dates', () => {
     const grade = { score: null, pointsPossible: 10, hidden: false, text: null };
+    const group = { name: 'Homework', weight: null, dropLowest: 0, dropHighest: 0, neverDrop: [] };
+    const extras = { grade, group, omitted: false };
     const none = { submitted: false, late: false, missing: false, excused: false };
     expect(grades(gradesPage())).toEqual({
       ok: true,
       read: {
         page: 'grades', userId: '7', courseId: '101', gradingPeriodId: null,
         assignments: [
-          { id: '11', title: 'Essay', dueAt: '2027-01-06T05:59:59.000Z', status: { ...none, state: 'unsubmitted' }, grade },
-          { id: '12', title: 'Quiz <b>1</b>', dueAt: null, status: { ...none, state: 'graded', submitted: true, late: true }, grade },
-          { id: '13', title: 'Lab', dueAt: '2026-12-01T05:59:59.000Z', status: { ...none, state: 'unsubmitted', missing: true }, grade },
-          { id: '14', title: 'Reading', dueAt: '2026-12-02T05:59:59.000Z', status: { ...none, state: 'graded', excused: true }, grade },
+          { id: '11', title: 'Essay', dueAt: '2027-01-06T05:59:59.000Z', status: { ...none, state: 'unsubmitted' }, ...extras },
+          { id: '12', title: 'Quiz <b>1</b>', dueAt: null, status: { ...none, state: 'graded', submitted: true, late: true }, ...extras },
+          { id: '13', title: 'Lab', dueAt: '2026-12-01T05:59:59.000Z', status: { ...none, state: 'unsubmitted', missing: true }, ...extras },
+          { id: '14', title: 'Reading', dueAt: '2026-12-02T05:59:59.000Z', status: { ...none, state: 'graded', excused: true }, ...extras },
         ],
       },
     });
+  });
+  test('reads group weights and drop rules when the course uses them', () => {
+    const list = [{ ...defaults[0]!, group: 'Exams' }, { ...defaults[1]!, omitted: true }];
+    const groups = { Exams: { group_weight: 60, rules: { drop_lowest: 1, never_drop: ['11'] } }, Homework: { group_weight: 40, rules: null } };
+    expect(grades(gradesPage(list, { groups }))).toMatchObject({ read: { assignments: [
+      { group: { name: 'Exams', weight: 60, dropLowest: 1, dropHighest: 0, neverDrop: ['11'] }, omitted: false },
+      { group: { name: 'Homework', weight: 40, dropLowest: 0 }, omitted: true },
+    ] } });
   });
   test('records which grading period is shown', () => {
     expect(grades(gradesPage(defaults, { period: '3' }))).toMatchObject({ read: { gradingPeriodId: '3' } });

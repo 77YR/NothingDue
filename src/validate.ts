@@ -1,4 +1,4 @@
-import type { AssignmentFields, CourseFields, Enrollment, Grade, ReadFailure, ReadResult } from './types';
+import type { AssignmentFields, AssignmentGroup, CourseFields, Enrollment, Grade, ReadFailure, ReadResult } from './types';
 
 const FAILURES: ReadFailure[] = ['page-not-recognized', 'not-own-grades'];
 
@@ -17,6 +17,11 @@ const isNumberOrNull = (v: unknown): v is number | null => v === null || Number.
 const isGrade = (v: unknown): v is Grade =>
   isObj(v) && isNumberOrNull(v.score) && isNumberOrNull(v.pointsPossible) && isBool(v.hidden)
   && (v.text === null || (isText(v.text) && v.text.length <= 100));
+
+const isCount = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0;
+const isGroup = (v: unknown): v is AssignmentGroup =>
+  isObj(v) && isText(v.name) && v.name.length <= 200 && isNumberOrNull(v.weight) && isCount(v.dropLowest) && isCount(v.dropHighest)
+  && Array.isArray(v.neverDrop) && v.neverDrop.every(isId);
 
 /** Checks a message from a web page's process and copies only the known fields. */
 export function parseReadResult(message: unknown): ReadResult | null {
@@ -61,6 +66,10 @@ function parseAssignment(v: unknown): AssignmentFields | null {
   const { submitted, state, late, missing, excused } = v.status;
   if (!isText(state) || !isBool(submitted) || !isBool(late) || !isBool(missing) || !isBool(excused)) return null;
   if (v.grade !== undefined && !isGrade(v.grade)) return null;
+  if (v.group !== undefined && !isGroup(v.group)) return null;
+  if (v.omitted !== undefined && !isBool(v.omitted)) return null;
+  const { group: g, omitted } = v;
+  const group = g && { name: g.name, weight: g.weight, dropLowest: g.dropLowest, dropHighest: g.dropHighest, neverDrop: g.neverDrop };
   const grade = v.grade && { score: v.grade.score, pointsPossible: v.grade.pointsPossible, hidden: v.grade.hidden, text: v.grade.text };
-  return { id: v.id, title: v.title, dueAt: v.dueAt, status: { submitted, state, late, missing, excused }, grade };
+  return { id: v.id, title: v.title, dueAt: v.dueAt, status: { submitted, state, late, missing, excused }, grade, group, omitted };
 }

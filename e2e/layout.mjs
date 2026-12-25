@@ -160,13 +160,80 @@ try {
     before = await settled();
     assert.ok(Object.values(before).every((b) => Math.abs((b[3] + 20) / cell[1] - Math.round((b[3] + 20) / cell[1])) < 0.02), 'rows do not line up');
   });
-  await step('the Grades menu opens its settings, and a change there shows on the workspace', async () => {
-    await page.click('[aria-label="Grades settings"]');
+  const inPage = (text) => page.evaluate((t) => document.body.innerText.includes(t), text);
+  const fits = async (where) => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${where} scrolls sideways`);
+  const press = (scope, text) => page.evaluate((s, t) =>
+    [...document.querySelectorAll(`${s} button`)].find((b) => b.textContent === t).click(), scope, text);
+  await step('the Grades menu switches between list, graph and GPA', async () => {
+    await page.$eval(item('grades'), (e) => e.scrollIntoView({ block: 'center' }));
+    await shot('grades-list');
+    await page.click('[aria-label="Grades options"]');
+    await pause(250);
+    await shot('grades-menu');
+    const menu = await page.$eval(`${item('grades')} .panel`, (e) => ({ over: e.scrollWidth - e.clientWidth, links: [...e.querySelectorAll('a')].map((a) => a.textContent) }));
+    assert.ok(menu.over <= 0, 'the menu content sticks out');
+    assert.deepEqual(menu.links, ['Weights']);
+    for (const [label, name] of [['Graph', 'graph'], ['GPA', 'gpa']]) {
+      await press(`${item('grades')} .panel`, label);
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('[data-widget=grades] .chart');
+      await pause(250);
+      const { x, y, width: w, height: h } = await (await page.$('[data-widget=grades] .chart')).boundingBox();
+      await page.mouse.move(x + w * 0.6, y + h / 2);
+      await page.waitForSelector('[data-widget=grades] .chart-note');
+      await shot(`grades-${name}`);
+      const over = await page.$eval('[data-widget=grades] .widget-body', (e) => e.scrollWidth - e.clientWidth);
+      assert.ok(over <= 0, `${name} is ${over}px too wide`);
+      await page.mouse.move(2, 2);
+      await page.click('[aria-label="Grades options"]');
+      await pause(150);
+    }
+  });
+  await step('only Weights goes to Settings, and weights are copied to another course', async () => {
+    await page.click(`${item('grades')} .panel a`);
+    await page.waitForSelector('nav [aria-current]');
+    assert.ok((await page.url()).endsWith('settings.html#grades'));
+    await pause(250);
+    await page.select('select', '1');
+    await page.waitForFunction(() => location.hash === '#grades/1' && document.querySelector('select').value === '1');
+    await pause(150);
+    await shot('settings-grades');
+    await fits('Grades settings');
+    assert.ok(await inPage('The weights add up to 100%.'));
+    await page.click('summary');
+    await page.evaluate(() => [...document.querySelectorAll('label')].find((l) => l.textContent === 'Computer Architecture').querySelector('input').click());
+    await press('.group', 'Copy to 1 course');
+    await page.waitForSelector('[role=status]');
+    await page.$eval('[role=status]', (e) => e.scrollIntoView({ block: 'center' }));
+    await shot('settings-copied');
+    await page.select('select', '2');
+    await page.waitForFunction(() => location.hash === '#grades/2' && document.querySelector('[aria-label="Exams weight"]')?.value === '60');
+  });
+  await step('every Settings section fits, also in a narrow window', async () => {
+    for (const w of [420, 1280]) {
+      await width(w);
+      for (const name of ['personal', 'appearance', 'widgets', 'grades']) {
+        await page.click(`nav a[href="#${name}"]`);
+        await page.waitForSelector(`nav a[href="#${name}"][aria-current]`);
+        await pause(100);
+        await fits(name);
+        const [ink, ground] = await page.$eval('nav [aria-current]', (e) => [getComputedStyle(e).color, getComputedStyle(e).backgroundColor]);
+        const plain = await page.$eval('nav a:not([aria-current])', (e) => getComputedStyle(e).color);
+        assert.ok(ink !== plain && ground === await page.$eval('nav', (e) => {
+          const probe = e.appendChild(document.createElement('i'));
+          probe.style.backgroundColor = 'var(--accent)';
+          const color = getComputedStyle(probe).backgroundColor;
+          probe.remove();
+          return color;
+        }), `the selected section loses its color under the pointer: ${ink} on ${ground}`);
+        await shot(`settings-${name}-${w}`);
+      }
+    }
+  });
+  await step('a change on the Settings page shows on the workspace', async () => {
+    await page.click('nav a[href="#widgets"]');
     await page.waitForSelector('[data-settings=grades]');
-    await pause(300);
-    await shot('settings');
-    assert.equal(await page.evaluate(() => document.activeElement.dataset.settings), 'grades');
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the page scrolls sideways');
+    await press('[data-settings=grades]', 'List');
     await page.select('[data-settings=grades] select', '4');
     await page.click('a[href="newtab.html"]');
     await page.waitForSelector('.react-grid-item');
@@ -235,13 +302,24 @@ function SAMPLE() {
       [['Pre-lab 6', 1, {}, 9], ['Mechanisms worksheet', 4], ['Reading 12', 1, { submitted: true }]],
       [['Essay draft', 5], ['Map quiz', 9]],
     ];
+    const scores = [
+      [['Problem Set 6', -40, 82, 'Homework'], ['Midterm 1', -32, 74, 'Exams'], ['Problem Set 7', -20, 95, 'Homework'], ['Midterm 2', -9, 91, 'Exams']],
+      [['Lab 1 report', -44, 91, 'Homework'], ['Lab 2 report', -27, 88, 'Homework'], ['Midterm', -15, 79, 'Exams']],
+      [['Pre-lab 4', -30, 100, 'Labs'], ['Exam 1', -18, 68, 'Exams']],
+      [['Primary source essay', -25, 93, 'Essays']],
+    ];
     export async function save() {
       const db = await openStore(), origin = 'http://localhost';
       const read = (r) => saveResult(db, origin, { ok: true, read: { userId: '7', ...r } }, new Date().toISOString());
       await read({ page: 'courses', courses: names.map((name, i) => ({ id: String(i + 1), name, term: 'Spring', enrollment: 'current', canOpen: true })) });
       for (const [c, list] of work.entries()) {
         await read({ page: 'grades', courseId: String(c + 1), gradingPeriodId: null, assignments: list.map(([title, days, over, hour], i) =>
-          ({ id: String((c + 1) * 100 + i), title, dueAt: at(days, hour), status: status(over) })) });
+          ({ id: String((c + 1) * 100 + i), title, dueAt: at(days, hour), status: status(over) }))
+          .concat(scores[c].map(([title, days, score, kind], i) => ({
+            id: String((c + 1) * 100 + 50 + i), title, dueAt: at(days), status: status({ submitted: true, state: 'graded' }), omitted: false,
+            grade: { score, pointsPossible: 100, hidden: false, text: null },
+            group: { name: kind, weight: c === 0 ? { Homework: 40, Exams: 60 }[kind] : null, dropLowest: 0, dropHighest: 0, neverDrop: [] },
+          }))) });
       }
       db.close();
       const mine = await openPersonal();

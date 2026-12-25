@@ -35,8 +35,11 @@
   --cell: color-mix(in srgb, var(--ground) 91%, var(--ink));
   --hover: color-mix(in srgb, var(--surface) 88%, var(--ink));
   --control: color-mix(in srgb, var(--surface) 50%, var(--ink));
-  --course-0: #1b6b50; --course-1: #2f6fb5; --course-2: #a3521f; --course-3: #7a4fa3;
-  --course-4: #a83a5b; --course-5: #6e7a1f; --course-6: #1f7f8c; --course-7: #8a6a3b;
+  /* Eight hues in a fixed order. The first set goes under white text, the --mark set is for lines and dots. */
+  --course-0: #1f6bc2; --course-1: #b04a10; --course-2: #007560; --course-3: #8a6100;
+  --course-4: #b03a72; --course-5: #00750f; --course-6: #5a3fd0; --course-7: #c22f33;
+  --mark-0: light-dark(#257de0, #338ced); --mark-1: light-dark(#f47230, #e76624); --mark-2: light-dark(#00b894, #00a888); --mark-3: light-dark(#f2a600, #d28e05);
+  --mark-4: light-dark(#ee7fac, #e24d8b); --mark-5: light-dark(#008a17, #0aac23); --mark-6: light-dark(#6a4ce2, #9887ef); --mark-7: light-dark(#ec4647, #eb6263);
   --serif: Newsreader, Georgia, serif;
   --mono: 'Spline Sans Mono', ui-monospace, monospace;
 }
@@ -92,11 +95,51 @@ input[type='checkbox'] { width: 16px; height: 16px; margin: 2px 4px 0 0; accent-
 .field select { flex: 0 1 60%; min-width: 0; text-overflow: ellipsis; }
 
 /* The Settings page */
-.settings { max-width: 640px; margin: 0 auto; }
+.settings { max-width: 880px; margin: 0 auto; }
+.settings nav { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 20px; }
+.settings nav a { padding: 8px 12px; border-radius: 8px; color: inherit; font-weight: 700; text-decoration: none; }
+.settings nav a:not([aria-current]):hover { background: var(--hover); }
+.settings nav [aria-current] { background: var(--accent); color: var(--on-accent); }
+@media (min-width: 760px) {
+  .settings { display: grid; grid-template-columns: 180px minmax(0, 1fr); column-gap: 24px; align-items: start; }
+  .settings header { grid-column: 1 / -1; }
+  .settings nav { display: grid; position: sticky; top: 20px; }
+}
+.group h3 { margin: 0; font-size: 15px; }
+.group summary { font-weight: 700; cursor: pointer; }
+details.group { display: block; }
+details.group > * + * { margin-top: 10px; }
+details.group > label { display: block; }
+.warning { padding: 6px 10px; border-radius: 8px; background: var(--urgent-ground); color: var(--urgent); }
+.numbers { width: 100%; border-collapse: collapse; }
+.numbers th { padding: 4px 8px 4px 0; font-size: 12px; text-align: left; color: var(--muted); }
+.numbers td { padding: 6px 8px 6px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.numbers :is(th, td):not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.numbers :is(th, td):last-child { padding-right: 0; }
+.number-field { width: 84px; text-align: right; font-family: var(--mono); }
+.number-field::placeholder { color: var(--muted); opacity: 1; }
+[aria-invalid='true'] { border-color: var(--danger); outline-color: var(--danger); }
+
+/* Grades */
+.estimate { margin-right: 8px; font-weight: 700; }
+.hero { margin: 0; color: var(--muted); }
+.hero b { margin-right: 6px; font: 600 32px/40px var(--serif); color: var(--ink); }
+.chart { position: relative; margin: 8px 0; --line-color: var(--mark, var(--accent)); }
+.chart svg { display: block; overflow: visible; }
+.chart text { fill: var(--muted); font: 11px var(--mono); }
+.chart-grid { stroke: var(--line); }
+.chart-cursor { stroke: var(--control); }
+.chart-line { fill: none; stroke: var(--line-color); stroke-width: 2; stroke-linejoin: round; }
+.chart-point { fill: var(--line-color); stroke: var(--surface); stroke-width: 2; }
+.chart-note {
+  position: absolute; top: 0; max-width: 45%; padding: 6px 10px; pointer-events: none; font-size: 12px; line-height: 17px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 12px -4px rgb(0 0 0 / 0.3);
+}
+
 .group { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-bottom: 20px; padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
 .group p { margin: 0; }
 .group > button { justify-self: start; }
-.group:target { border-color: var(--accent); }
+.group > .button { justify-self: start; }
 .stepper { display: inline-flex; align-items: center; gap: 4px; }
 .stepper button { width: 32px; padding: 0; }
 .stepper output { min-width: 28px; text-align: center; font-family: var(--mono); }
@@ -163,7 +206,7 @@ input[type='checkbox'] { width: 16px; height: 16px; margin: 2px 4px 0 0; accent-
 .date-tile b { font: 600 15px/24px var(--mono); }
 .past-due h3 { display: inline-block; padding: 1px 8px; border-radius: 4px; background: var(--urgent-ground); color: var(--urgent); }
 .course { display: block; }
-.course::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 3px; background: var(--c); }
+.course::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 3px; background: var(--mark); }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; padding-bottom: 12px; }
 .cards li { padding: 12px; border: 1px solid var(--line); border-top: 4px solid var(--c); border-radius: 12px; background: var(--inner); }
 .cards .course::before { content: none; }

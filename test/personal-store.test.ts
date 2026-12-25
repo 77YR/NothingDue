@@ -31,17 +31,32 @@ const fill = async () => {
   await put(db, 'layouts', layout);
 };
 const everything = {
-  tasks: [task], marks: [{ key: KEY, done: true, priority: 'low' }], notes: [note], layouts: [layout],
+  tasks: [task], marks: [{ key: KEY, done: true, priority: 'low' }], notes: [note], layouts: [layout], grading: [], profile: [],
 };
 
 test('is empty at first', async () => {
-  expect(await loadPersonal(db)).toEqual({ tasks: [], marks: [], notes: [], layouts: [] });
+  expect(await loadPersonal(db)).toEqual({ tasks: [], marks: [], notes: [], layouts: [], grading: [], profile: [] });
 });
 test('keeps records after the database is closed and reopened', async () => {
   await fill();
   db.close();
   db = await openPersonal(factory);
   expect(await loadPersonal(db)).toEqual(everything);
+});
+test('a database from the first version keeps its records and gets the new stores', async () => {
+  const old = new IDBFactory();
+  await new Promise<void>((resolve) => {
+    const request = old.open('personal', 1);
+    request.onupgradeneeded = () => {
+      for (const name of ['tasks', 'notes', 'layouts']) request.result.createObjectStore(name, { keyPath: 'id' });
+      request.result.createObjectStore('marks', { keyPath: 'key' });
+      request.transaction!.objectStore('notes').put(note);
+    };
+    request.onsuccess = () => { request.result.close(); resolve(); };
+  });
+  const upgraded = await openPersonal(old);
+  await put(upgraded, 'profile', { id: 'me', priorGpa: 3.5, priorCredits: 30 });
+  expect(await loadPersonal(upgraded)).toMatchObject({ notes: [note], grading: [], profile: [{ priorGpa: 3.5 }] });
 });
 test('saving a known record updates it', async () => {
   await put(db, 'tasks', task);
