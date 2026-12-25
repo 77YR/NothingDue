@@ -3,8 +3,8 @@ CANVAS_URL=https://utdallas.instructure.com/
 # Canvas Done Better
 
 A browser extension for Chrome and Firefox-based browsers. It saves the Canvas pages you open and shows
-them in a workspace of widgets you arrange yourself, including offline. The widgets are To-do,
-Assignments, Courses, Calendar, Notes and Grades.
+them in a workspace of widgets you arrange yourself, including offline. The widgets are Today,
+What changed, To-do, Assignments, Courses, Calendar, Notes, Grades, Focus timer and Quick links.
 
 It reads two pages: Courses, and each course's classic Grades page. It makes no requests to Canvas, reads no cookies,
 and stores everything in the extension's own IndexedDB. It saves your scores, but not course totals
@@ -31,7 +31,14 @@ your workspace. In Chrome, use the puzzle icon to pin the button. Your New Tab p
 - **Resize:** drag its right edge, bottom edge or bottom right corner, or use the width and height buttons in its ⋮ menu.
 - **Keyboard:** focus the dots beside the title. Arrow keys move the widget, Shift and arrow keys resize it.
 - **Add or reset:** "Add widgets". To remove a widget, use its ⋮ menu. "Settings" opens a page with
-  four sections: Personal (earlier semesters, "Clear Canvas data"), Appearance, Widgets and Grades.
+  five sections: Personal (earlier semesters, backup, "Clear Canvas data"), Appearance, Courses, Widgets and Grades.
+- **Courses:** in Settings, give a course a nickname, a color and details, or hide it. Hidden courses still count in the GPA.
+- **Today:** what is overdue, due today, tomorrow and soon. "Plan today" puts something on today's list without touching its due date.
+- **What changed:** new assignments, moved due dates and new grades, found by comparing each Grades page with your last visit to it.
+  Its button opens the Grades pages that are more than a day old in new tabs, where they are read as usual.
+- **To-do:** "Edit" adds your own target date, estimate, notes and steps. They never change the Canvas due date.
+- **Work page:** the "Work" button. A focus timer with breaks, your tasks, notes and quick links, and a history of your focus time.
+- **Backup:** saves what you made to a file, and loads it in another browser. The file is not encrypted and has no Canvas data.
 - **Grades page:** the "Grades" button. It starts on your overall GPA, and the drop-down has a page for each course. Each page has a
   graph, a calculator, what-if scores and "What do I need?". A course page ends with that course's weights and cutoffs, the same
   ones as in Settings. What-if scores last while the page is open and are never saved.

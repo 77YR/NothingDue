@@ -1,0 +1,7 @@
+/* What changed, and the button that opens out-of-date Grades pages. */
+.changes > .row { align-items: center; }
+.changes .row h3 { margin: 0; }
+.changes h4 { margin: 8px 0 2px; font-size: 12px; line-height: 17px; color: var(--muted); }
+.refresh { margin-top: 8px; }
+.refresh button { max-width: 100%; }
+.refresh p { margin: 4px 0 0; }

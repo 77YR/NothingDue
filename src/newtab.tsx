@@ -2,6 +2,11 @@ import { createRoot } from 'react-dom/client';
 import { showSavedTheme } from './app/theme';
 import { App } from './app/workspace';
 import './newtab.css';
+import './styles/today.css';
+import './styles/changes.css';
+import './styles/work.css';
+import './styles/details.css';
+import './styles/links.css';
 
 showSavedTheme();
 const main = document.querySelector('main')!;

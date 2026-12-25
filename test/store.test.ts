@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, expect, test } from 'vitest';
+import { done, result } from '../src/idb';
 import { clearAll, loadLatestUser, openStore, saveResult } from '../src/store';
 import type { AssignmentFields, ReadResult } from '../src/types';
 
@@ -101,4 +102,84 @@ test('clearing removes everything', async () => {
   await saveResult(db, O, grades([a('11')]), T1);
   await clearAll(db);
   expect(await loadLatestUser(db)).toBeNull();
+});
+
+const changes = async () => (await loadLatestUser(db))!.changes.map((c) => `${c.kind} ${c.assignmentKey.split('|').at(-1)}`);
+const scored = (score: number | null) => ({ grade: { score, pointsPossible: 10, hidden: false, text: null } });
+
+test('records new assignments, moved due dates and new grades once', async () => {
+  await saveResult(db, O, grades([a('11', scored(null))]), T1);
+  expect(await changes()).toEqual([]);
+  const later = grades([a('11', { ...scored(9), dueAt: '2027-01-09T05:59:59.000Z' }), a('12', scored(5))]);
+  await saveResult(db, O, later, T2);
+  await saveResult(db, O, later, T3);
+  expect(await changes()).toEqual(['due 11', 'grade 11', 'new 12']);
+  expect((await loadLatestUser(db))!.changes.every((c) => c.at === T2)).toBe(true);
+});
+test('an assignment that returns is not new', async () => {
+  await saveResult(db, O, grades([a('11')]), T1);
+  await saveResult(db, O, grades([]), T2);
+  await saveResult(db, O, grades([a('11')]), T3);
+  expect(await changes()).toEqual([]);
+});
+test('an empty first read still makes later assignments new, and a failure in between does not matter', async () => {
+  await saveResult(db, O, grades([]), T1);
+  await saveResult(db, O, failed, T2);
+  await saveResult(db, O, grades([a('11')]), T3);
+  expect(await changes()).toEqual(['new 11']);
+});
+test('a failed first read does not count as a read', async () => {
+  await saveResult(db, O, failed, T1);
+  await saveResult(db, O, grades([a('11')]), T2);
+  expect(await changes()).toEqual([]);
+});
+test('nothing is new from a grading period, or a whole course, that was not read before', async () => {
+  await saveResult(db, O, grades([a('11')], { gradingPeriodId: '2' }), T1);
+  await saveResult(db, O, grades([a('12')], { gradingPeriodId: '3' }), T2);
+  expect(await changes()).toEqual([]);
+  await saveResult(db, O, grades([a('12'), a('13')], { gradingPeriodId: '3' }), T3);
+  expect(await changes()).toEqual(['new 13']);
+  await saveResult(db, O, grades([a('11'), a('12'), a('13'), a('14')]), '2026-12-27T10:00:00.000Z');
+  expect(await changes()).toEqual(['new 13']);
+  await saveResult(db, O, grades([a('15')], { gradingPeriodId: '4' }), '2026-12-28T10:00:00.000Z');
+  expect(await changes()).toEqual(['new 13', 'new 15']);
+});
+test('records without a saved grade make no grade change', async () => {
+  await saveResult(db, O, grades([a('11')]), T1);
+  await saveResult(db, O, grades([a('11', scored(9))]), T2);
+  expect(await changes()).toEqual([]);
+});
+test('forgets changes older than 60 days when saving', async () => {
+  await saveResult(db, O, grades([a('11')]), T1);
+  await saveResult(db, O, grades([a('11'), a('12')]), T2);
+  await saveResult(db, O, grades([a('11'), a('12')]), '2027-02-22T10:00:00.000Z');
+  expect(await changes()).toEqual(['new 12']);
+  await saveResult(db, O, grades([a('11'), a('12')]), '2027-02-24T10:00:00.000Z');
+  expect(await changes()).toEqual([]);
+});
+test('a write that fails midway records no change', async () => {
+  await saveResult(db, O, grades([a('11')]), T1);
+  const uncloneable = { ...a('13'), title: (() => {}) as unknown as string };
+  await expect(saveResult(db, O, grades([a('11'), a('12'), uncloneable]), T2)).rejects.toThrow();
+  expect(await changes()).toEqual([]);
+});
+test('opens a version 1 cache with everything kept', async () => {
+  const factory = new IDBFactory();
+  const request = factory.open('canvas-cache', 1);
+  request.onupgradeneeded = () => {
+    for (const name of ['courses', 'assignments', 'syncs']) request.result.createObjectStore(name, { keyPath: 'key' });
+  };
+  const old = await result(request);
+  const tx = old.transaction(['courses', 'assignments', 'syncs'], 'readwrite');
+  const own = { origin: O, userId: '7' };
+  tx.objectStore('courses').put({ ...own, key: `${O}|7|101`, id: '101', name: 'C101' });
+  tx.objectStore('assignments').put({ ...own, ...a('11'), key: `${O}|7|101|11`, courseId: '101', gradingPeriodId: null, readAt: T1, notSeenSince: null });
+  tx.objectStore('syncs').put({ ...own, key: `${O}|7|grades|101`, page: 'grades', courseId: '101', lastAttemptAt: T1, lastSuccessAt: T1, lastFailure: null });
+  await done(tx);
+  old.close();
+
+  db = await openStore(factory);
+  expect(await loadLatestUser(db)).toMatchObject({ courses: [{ name: 'C101' }], assignments: [{ title: 'A11' }], syncs: [{ lastSuccessAt: T1 }], changes: [] });
+  await saveResult(db, O, grades([a('11', scored(9)), a('12')]), T2);
+  expect(await changes()).toEqual(['new 12']);
 });

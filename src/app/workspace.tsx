@@ -12,6 +12,7 @@ import {
 } from './layout';
 import { Popover } from './popover';
 import { useTheme } from './theme';
+import { useNow } from './use-now';
 import { WidgetFields } from './widget-fields';
 
 export function App() {
@@ -53,6 +54,7 @@ export function App() {
             label="Reset to default layout" confirm="Click again to reset" onConfirm={() => change(defaultLayout())}
           />
         </Popover>
+        <a id="work" className="button" href="work.html">Work</a>
         <a id="grades" className="button" href="grades.html">Grades</a>
         <a id="settings" className="button" href="settings.html">Settings</a>
       </header>
@@ -211,13 +213,3 @@ class CrashGuard extends Component<{ children: ReactNode }, { crashed: boolean }
 }
 
 const typeOf = (type: string): WidgetType | undefined => WIDGETS.find((t) => t.type === type);
-
-/** The current time, once a minute, so an open page keeps its due dates and ages right. */
-function useNow(): Date {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 60_000);
-    return () => clearInterval(timer);
-  }, []);
-  return now;
-}

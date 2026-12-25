@@ -213,7 +213,7 @@ try {
   await step('every Settings section fits, also in a narrow window', async () => {
     for (const w of [420, 1280]) {
       await width(w);
-      for (const name of ['personal', 'appearance', 'widgets', 'grades']) {
+      for (const name of ['personal', 'appearance', 'courses', 'widgets', 'grades']) {
         await page.click(`nav a[href="#${name}"]`);
         await page.waitForSelector(`nav a[href="#${name}"][aria-current]`);
         await pause(100);
@@ -305,6 +305,45 @@ try {
     await page.waitForSelector('.react-grid-item');
     await settled();
   });
+  await step('Today and What changed show the sample work, and seen changes move away', async () => {
+    const body = (type) => page.$eval(`[data-widget=${type}] .widget-body`, (e) => e.innerText);
+    for (const type of ['today', 'changes']) {
+      const over = await page.$eval(`[data-widget=${type}] .widget-body`, (e) => e.scrollWidth - e.clientWidth);
+      assert.ok(over <= 0, `${type} is ${over}px too wide`);
+    }
+    assert.match(await body('today'), /Lab 4 report[^]*Problem Set 9/);
+    const text = await body('changes');
+    for (const part of ['Due date moved', 'Grade changed', 'New assignment']) assert.ok(text.includes(part), text);
+    await press('[data-widget=changes]', 'Mark all as seen');
+    await page.waitForFunction(() => !document.querySelector('[data-widget=changes]').innerText.includes('Mark all as seen'));
+    await shot('today');
+  });
+  await step('the Work page: timer, task, link, and it fits', async () => {
+    await page.click('#work');
+    await page.waitForFunction(() => document.querySelector('h1')?.textContent === 'Work');
+    await press('main', 'Start');
+    await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => b.textContent === 'Pause'));
+    await page.type('[aria-label="Link address"]', 'javascript:alert(1)');
+    await page.keyboard.press('Enter');
+    await pause(200);
+    assert.equal(await page.$$eval('main a', (all) => all.filter((a) => !/^https?:/.test(a.href)).length), 0);
+    await page.$eval('[aria-label="Link address"]', (e) => e.select());
+    await page.type('[aria-label="Link address"]', 'example.com/library');
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('main a[href="https://example.com/library"]');
+    await fits('Work');
+    await shot('work');
+    await width(420);
+    await pause(250);
+    await fits('Work in a narrow window');
+    await shot('work-420');
+    await width(1280);
+    await page.reload();
+    await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => b.textContent === 'Pause'));
+    await page.evaluate(() => document.querySelector('a[href="newtab.html"]').click());
+    await page.waitForSelector('.react-grid-item');
+    await settled();
+  });
   await step('a narrow window has its own arrangement', async () => {
     await width(760);
     const narrow = await settled();
@@ -385,6 +424,15 @@ function SAMPLE() {
             group: { name: kind, weight: c === 0 ? { Homework: 40, Exams: 60 }[kind] : null, dropLowest: 0, dropHighest: 0, neverDrop: [] },
           }))) });
       }
+      // The second visit to a page finds a moved date, a changed grade and new work.
+      await new Promise((r) => setTimeout(r, 5));
+      const known = scores[3][0];
+      await read({ page: 'grades', courseId: '4', gradingPeriodId: null, assignments: [
+        { id: '400', title: 'Essay draft', dueAt: at(7), status: status() }, { id: '401', title: 'Map quiz', dueAt: at(9), status: status() },
+        { id: '402', title: 'Reading journal', dueAt: at(3), status: status() },
+        { id: '450', title: known[0], dueAt: at(known[1]), status: status({ submitted: true, state: 'graded' }), omitted: false,
+          grade: { score: 96, pointsPossible: 100, hidden: false, text: null }, group: { name: 'Essays', weight: null, dropLowest: 0, dropHighest: 0, neverDrop: [] } },
+      ] });
       db.close();
       const mine = await openPersonal();
       await put(mine, 'tasks', { id: 't1', title: 'Book study room', dueAt: at(2), priority: 'none', done: false, createdAt: at(0) });

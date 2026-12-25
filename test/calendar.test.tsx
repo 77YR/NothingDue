@@ -2,7 +2,8 @@
 import { describe, expect, test, vi } from 'vitest';
 import { monthWeeks, weeksFrom } from '../src/calendar';
 import { endOfDay } from '../src/dates';
-import { assignment, click, main, openWidget, readGrades, savePersonal } from './app';
+import { loadLatestUser, openStore } from '../src/store';
+import { assignment, click, main, openWidget, ORIGIN, readCourses, readGrades, savePersonal } from './app';
 
 describe('monthWeeks', () => {
   test.each([
@@ -85,5 +86,41 @@ test('moves two weeks at a time, and switches to the month it shows', async () =
 test('can start the week on Monday', async () => {
   await openAt({ weekStart: 'monday' });
   expect(main.querySelector('th')!.textContent).toBe('Mon');
+  vi.useRealTimers();
+});
+
+const planned = (id: string, due: string | null, target: string, over = {}) => ({
+  id, title: id, dueAt: due && endOfDay(due), priority: 'none' as const, done: false, createdAt: '', plan: { targetAt: endOfDay(target) }, ...over,
+});
+
+test('shows a target date as its own entry, apart from the due date', async () => {
+  await readGrades('1', assignment('11', 'Essay', local(9, 12)));
+  await savePersonal('marks', { key: `${ORIGIN}|7|1|11`, done: false, priority: 'none', plan: { targetAt: endOfDay('2027-01-07') } });
+  await savePersonal('tasks', planned('Same day', '2027-01-07', '2027-01-07'), planned('Finished', '2027-01-09', '2027-01-07', { done: true }), planned('Someday', null, '2027-01-07'));
+  await openAt();
+  const day = cell('Thursday, January 7');
+  expect(day.getAttribute('aria-label')).toBe('Thursday, January 7, 1 due, 2 targets');
+  expect([...day.querySelectorAll('.entry')].map((e) => e.textContent)).toEqual(['Same day', 'Target: Essay', 'Target: Someday']);
+  expect(day.querySelectorAll('.entry.target')).toHaveLength(2);
+  expect(cell('Saturday, January 9').getAttribute('aria-label')).toBe('Saturday, January 9, 2 due');
+  await click('Thursday, January 7, 1 due, 2 targets');
+  expect(dayList()).toMatch(/Target: EssayYour target · due Jan 9, 2027/);
+  expect(dayList()).toContain('Target: SomedayYour target · no due date');
+  expect(dayList()).not.toContain('Nothing');
+  vi.useRealTimers();
+});
+test('filters by course, leaving tasks without one to All courses, and can hide finished items', async () => {
+  await readCourses('Marine Studies', 'Map Making');
+  await readGrades('1', assignment('11', 'Tides essay', local(7, 12)), assignment('12', 'Tides quiz', local(7, 13), { submitted: true }));
+  await readGrades('2', assignment('21', 'Contour lab', local(7, 12)));
+  await savePersonal('tasks', planned('Loose', '2027-01-07', '2027-01-06'), planned('Tides task', '2027-01-07', '2027-01-06', { courseKey: `${ORIGIN}|7|1` }));
+  const db = await openStore();
+  const before = await loadLatestUser(db);
+  await openAt({ course: '1', finished: 'hide' });
+  const entries = (label: string) => [...cell(label).querySelectorAll('.entry')].map((e) => e.textContent);
+  expect(entries('Thursday, January 7').sort()).toEqual(['Tides essay', 'Tides task']);
+  expect(entries('Wednesday, January 6')).toEqual(['Target: Tides task']);
+  expect(await loadLatestUser(db)).toEqual(before);
+  db.close();
   vi.useRealTimers();
 });

@@ -24,12 +24,14 @@ export const defaultLayout = (): Layout => ({
   id: MAIN,
   grid: 3,
   widgets: [
-    { id: 'calendar', type: 'calendar', x: 0, y: 0, w: 8, h: 4, settings: {} },
-    { id: 'notes', type: 'notes', x: 8, y: 0, w: 4, h: 4, settings: {} },
-    { id: 'todo', type: 'todo', x: 0, y: 4, w: 6, h: 4, settings: {} },
-    { id: 'assignments', type: 'assignments', x: 6, y: 4, w: 6, h: 4, settings: {} },
-    { id: 'courses', type: 'courses', x: 0, y: 8, w: 8, h: 4, settings: {} },
-    { id: 'grades', type: 'grades', x: 8, y: 8, w: 4, h: 4, settings: {} },
+    { id: 'today', type: 'today', x: 0, y: 0, w: 7, h: 4, settings: {} },
+    { id: 'changes', type: 'changes', x: 7, y: 0, w: 5, h: 4, settings: {} },
+    { id: 'calendar', type: 'calendar', x: 0, y: 4, w: 8, h: 4, settings: {} },
+    { id: 'notes', type: 'notes', x: 8, y: 4, w: 4, h: 4, settings: {} },
+    { id: 'todo', type: 'todo', x: 0, y: 8, w: 6, h: 4, settings: {} },
+    { id: 'assignments', type: 'assignments', x: 6, y: 8, w: 6, h: 4, settings: {} },
+    { id: 'courses', type: 'courses', x: 0, y: 12, w: 8, h: 4, settings: {} },
+    { id: 'grades', type: 'grades', x: 8, y: 12, w: 4, h: 4, settings: {} },
   ],
 });
 

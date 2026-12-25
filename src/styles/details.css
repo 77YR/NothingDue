@@ -1,0 +1,8 @@
+/* The plan fields of a to-do item. */
+.edit .field input { flex: 0 1 60%; min-width: 0; }
+.edit .field .estimate-field { flex-basis: 84px; }
+.plan-notes { display: grid; gap: 4px; }
+.plan-notes textarea { width: 100%; min-height: 72px; resize: vertical; background: var(--surface); border-color: var(--control); }
+
+/* A target date in the calendar: the student's own, so it never takes the solid course color of a deadline. */
+.entry.target { border: 1px dashed var(--muted); line-height: 14px; font-style: italic; }

@@ -261,7 +261,7 @@ try {
       await page.click('[aria-label="Add Courses"]');
       await page.keyboard.press('Escape');
       const added = await settled();
-      assert.equal(added.length, 6);
+      assert.equal(added.length, 8);
       const courses = (list) => list.find((b) => b.type === 'courses');
       const resized = await drag(`${COURSES} > .react-resizable-handle-se`, -110, -150);
       assert.ok(courses(resized).width < courses(added).width && courses(resized).height < courses(added).height, 'did not resize');

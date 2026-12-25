@@ -3,8 +3,10 @@ import type { PersonalData, PersonalStore } from '../personal-store';
 import type { CachedData } from '../store';
 
 export interface WorkspaceData {
-  /** Null until a Canvas page has been read. */
+  /** Null until a Canvas page has been read. Without the courses the student hid. */
   canvas: CachedData | null;
+  /** The same with hidden courses, for grades and for naming the course of the student's own records. */
+  allCanvas: CachedData | null;
   personal: PersonalData;
   now: Date;
 }

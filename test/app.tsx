@@ -5,6 +5,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, vi } from 'vitest';
 import { GradesPage } from '../src/app/grades-page';
 import { Settings } from '../src/app/settings';
+import { WorkPage } from '../src/app/work-page';
 import { App } from '../src/app/workspace';
 import { loadPersonal, openPersonal, put, type Layout, type PersonalData, type PersonalStore } from '../src/personal-store';
 import { openStore, saveResult } from '../src/store';
@@ -39,6 +40,7 @@ const show = async (page: ReactNode) => {
 };
 export const open = () => show(<App />);
 export const openGrades = () => show(<GradesPage />);
+export const openWork = () => show(<WorkPage />);
 export const openSettings = () => show(<Settings />);
 export const click = (label: string) => act(async () => {
   const button = [...main.querySelectorAll<HTMLElement>('button, [type=checkbox]')].find((b) => (b.ariaLabel ?? b.getAttribute('aria-label') ?? b.textContent) === label);

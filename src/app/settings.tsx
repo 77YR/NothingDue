@@ -3,6 +3,8 @@ import { gradedCourses } from '../grading';
 import type { Layout } from '../personal-store';
 import { WIDGETS } from '../widgets';
 import { ConfirmButton } from '../widgets/confirm-button';
+import { Backup } from './backup';
+import { CourseSettings } from './course-settings';
 import { useWorkspaceData, type Workspace } from './data';
 import { EarlierSemesters } from './earlier-semesters';
 import { GradeSettings } from './grade-settings';
@@ -11,7 +13,7 @@ import { THEMES, useTheme } from './theme';
 import { useHash } from './use-hash';
 import { WidgetFields } from './widget-fields';
 
-const SECTIONS = [['personal', 'Personal'], ['appearance', 'Appearance'], ['widgets', 'Widgets'], ['grades', 'Grades']] as const;
+const SECTIONS = [['personal', 'Personal'], ['appearance', 'Appearance'], ['courses', 'Courses'], ['widgets', 'Widgets'], ['grades', 'Grades']] as const;
 
 /** The workspace page's margins, so that sizes are the ones it shows in a window this wide. */
 const MARGINS = 48;
@@ -48,9 +50,10 @@ export function Settings() {
             </label>
           </section>
         )}
+        {current === 'courses' && <CourseSettings raw={loaded.raw} prefs={loaded.personal.coursePrefs} actions={actions} />}
         {current === 'widgets' && <Widgets {...data} now={now} />}
         {current === 'grades' && (
-          <GradeSettings courses={gradedCourses(loaded.canvas, loaded.personal, now)} courseId={courseId} actions={actions} />
+          <GradeSettings courses={gradedCourses(loaded.allCanvas, loaded.personal, now)} courseId={courseId} actions={actions} />
         )}
       </div>
     </div>
@@ -63,6 +66,7 @@ function Personal({ loaded, actions, clearCanvas }: SectionProps) {
   return (
     <>
       <EarlierSemesters profile={loaded.personal.profile[0]} actions={actions} />
+      <Backup personal={loaded.personal} actions={actions} />
       <section className="group">
         <h2>Canvas data</h2>
         {loaded.canvas ? (

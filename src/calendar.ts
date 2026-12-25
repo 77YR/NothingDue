@@ -19,14 +19,38 @@ export function weeksFrom(day: string, count: number, weekStart: number): string
     Array.from({ length: 7 }, (_, i) => localDay(new Date(y, m - 1, d - lead + week * 7 + i))));
 }
 
-/** Everything with a due date, by the student's local day. */
-export function itemsByDay(data: WorkspaceData): Map<string, TodoItem[]> {
-  const { open, finished } = buildTodo(data, { source: 'all', sort: 'due' });
+export interface CalendarFilter {
+  /** A course id, or 'all'. */
+  course?: string;
+  /** 'hide' leaves finished items out. */
+  finished?: string;
+}
+
+function itemsFor(data: WorkspaceData, { course, finished: show }: CalendarFilter): TodoItem[] {
+  const { open, finished } = buildTodo(data, { source: 'all', sort: 'due', course });
+  return show === 'hide' ? open : [...open, ...finished];
+}
+
+function byDay(items: TodoItem[], dayOf: (item: TodoItem) => string | null): Map<string, TodoItem[]> {
   const days = new Map<string, TodoItem[]>();
-  for (const item of [...open, ...finished]) {
-    if (!item.dueAt) continue;
-    const day = localDay(new Date(item.dueAt));
-    days.set(day, [...(days.get(day) ?? []), item]);
+  for (const item of items) {
+    const day = dayOf(item);
+    if (day) days.set(day, [...(days.get(day) ?? []), item]);
   }
   return days;
+}
+
+const dayOfIso = (iso: string | null | undefined) => (iso ? localDay(new Date(iso)) : null);
+
+/** Everything with a due date, by the student's local day. */
+export function itemsByDay(data: WorkspaceData, filter: CalendarFilter = {}): Map<string, TodoItem[]> {
+  return byDay(itemsFor(data, filter), (item) => dayOfIso(item.dueAt));
+}
+
+/** Unfinished work by the day the student means to finish it, unless that is the day it is due and so already there. */
+export function targetsByDay(data: WorkspaceData, filter: CalendarFilter = {}): Map<string, TodoItem[]> {
+  return byDay(itemsFor(data, filter), (item) => {
+    const day = item.finished ? null : dayOfIso(item.plan.targetAt);
+    return day === dayOfIso(item.dueAt) ? null : day;
+  });
 }

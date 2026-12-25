@@ -1,12 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
 import { UPDATED_CHANNEL } from '../channel';
+import { withCoursePrefs } from '../course-prefs';
 import { KEY_PATHS, loadPersonal, openPersonal, put, remove, type PersonalData, type PersonalStore } from '../personal-store';
 import { clearAll, loadLatestUser, openStore, type CachedData } from '../store';
 import type { Actions } from '../widgets/types';
 
-interface Loaded {
-  canvas: CachedData | null;
+interface Saved {
+  /** As read from Canvas. */
+  raw: CachedData | null;
   personal: PersonalData;
+}
+
+/** `canvas` and `allCanvas` are as in WorkspaceData. */
+interface Loaded extends Saved {
+  canvas: CachedData | null;
+  allCanvas: CachedData | null;
 }
 
 const keyOf = (store: PersonalStore, record: object) => (record as Record<string, string>)[KEY_PATHS[store]];
@@ -29,7 +37,7 @@ export interface Workspace {
 
 /** Loads all saved data, keeps it in step with other open pages, and saves changes in the order they were made. */
 export function useWorkspaceData(): Workspace {
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [saved, setLoaded] = useState<Saved | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const link = useMemo(() => {
@@ -44,7 +52,7 @@ export function useWorkspaceData(): Workspace {
       return queue;
     };
     const load = (): Promise<void> => enqueue('Your saved data could not be opened.', async () => {
-      const next = { canvas: await using(openStore, loadLatestUser), personal: await using(openPersonal, loadPersonal) };
+      const next = { raw: await using(openStore, loadLatestUser), personal: await using(openPersonal, loadPersonal) };
       // Changes made while loading are not in what was read. Read again once they are saved.
       if (unsaved > 0) return void load();
       setLoaded(next);
@@ -105,5 +113,9 @@ export function useWorkspaceData(): Workspace {
   }, []);
 
   useEffect(() => link.connect(), [link]);
+  const raw = saved?.raw ?? null;
+  const prefs = saved?.personal.coursePrefs;
+  const shown = useMemo(() => withCoursePrefs(raw, prefs ?? []), [raw, prefs]);
+  const loaded = saved && { ...saved, canvas: shown.visible, allCanvas: shown.all };
   return { loaded, error, actions: link.actions, clearCanvas: link.clearCanvas };
 }

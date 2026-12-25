@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { CanvasLink } from './canvas-link';
-import { itemsByDay, monthWeeks, weeksFrom } from '../calendar';
+import { itemsByDay, monthWeeks, targetsByDay, weeksFrom } from '../calendar';
 import { courseStyle } from '../colors';
-import { localDay } from '../dates';
+import { dateText, localDay } from '../dates';
 import type { TodoItem } from '../todo';
+import { courseChoices } from '../view';
 import { Segments } from './segments';
 import type { Choice, WidgetProps, WidgetType } from './types';
 
@@ -18,7 +19,8 @@ function Calendar({ data, settings, onSetting }: WidgetProps) {
   const day = picked ?? today;
   const month = settings.view === 'month';
   const [year, number, date] = (anchor ?? today).split('-').map(Number) as [number, number, number];
-  const items = itemsByDay(data);
+  const items = itemsByDay(data, settings);
+  const targets = targetsByDay(data, settings);
   const weekStart = settings.weekStart === 'monday' ? 1 : 0;
   const weeks = month ? monthWeeks(year, number - 1, weekStart) : weeksFrom(anchor ?? today, 2, weekStart);
   const inCell = month ? 3 : 5;
@@ -50,22 +52,27 @@ function Calendar({ data, settings, onSetting }: WidgetProps) {
             <tr key={week[0]}>
               {week.map((d) => {
                 const due = items.get(d) ?? [];
+                const aimed = targets.get(d) ?? [];
+                const entries = [...due.map((item) => ({ item, target: false })), ...aimed.map((item) => ({ item, target: true }))];
+                const count = aimed.length > 0 ? `, ${aimed.length} ${aimed.length === 1 ? 'target' : 'targets'}` : '';
                 return (
                   <td key={d} className={inMonth(d) ? undefined : 'outside'}>
                     <button
                       type="button" aria-pressed={d === day} aria-current={d === today ? 'date' : undefined}
-                      aria-label={`${longDay(d)}, ${due.length} due`} onClick={() => setPicked(d)}
+                      aria-label={`${longDay(d)}, ${due.length} due${count}`} onClick={() => setPicked(d)}
                     >
                       <span className="number">{Number(d.slice(-2))}</span>
-                      {due.slice(0, inCell).map((item) => (
+                      {entries.slice(0, inCell).map(({ item, target }) => (target ? (
+                        <span key={`target:${item.id}`} className="entry target">Target: {item.title}</span>
+                      ) : (
                         <span
                           key={item.id} className={`entry ${item.kind}${item.finished ? ' finished' : ''}`}
                           style={item.kind === 'canvas' ? courseStyle(data.canvas, item.courseId) : undefined}
                         >
                           {item.title}
                         </span>
-                      ))}
-                      {due.length > inCell && <span className="more">+{due.length - inCell} more</span>}
+                      )))}
+                      {entries.length > inCell && <span className="more">+{entries.length - inCell} more</span>}
                     </button>
                   </td>
                 );
@@ -75,20 +82,23 @@ function Calendar({ data, settings, onSetting }: WidgetProps) {
         </tbody>
       </table>
       </div>
-      <Day day={day} items={items.get(day) ?? []} />
+      <Day day={day} items={items.get(day) ?? []} targets={targets.get(day) ?? []} hidden={settings.finished === 'hide'} />
     </>
   );
 }
 
-function Day({ day, items }: { day: string; items: TodoItem[] }) {
+const titleOf = (item: TodoItem) => (item.kind === 'canvas' ? <CanvasLink href={item.url}>{item.title}</CanvasLink> : item.title);
+const dueOf = ({ dueAt }: TodoItem) => (dueAt ? `due ${dateText(dueAt)}` : dueAt === null ? 'no due date' : 'due date unknown');
+
+function Day({ day, items, targets, hidden }: { day: string; items: TodoItem[]; targets: TodoItem[]; hidden: boolean }) {
   return (
     <section className="day">
       <h3>{longDay(day)}</h3>
-      {items.length === 0 && <p className="detail">Nothing due.</p>}
+      {items.length + targets.length === 0 && <p className="detail">{hidden ? 'Nothing unfinished due.' : 'Nothing due.'}</p>}
       <ul>
         {items.map((item) => (
           <li key={item.id}>
-            {item.kind === 'canvas' ? <CanvasLink href={item.url}>{item.title}</CanvasLink> : item.title}
+            {titleOf(item)}
             <span className="detail">
               {[
                 item.kind === 'canvas' ? item.course : 'My task',
@@ -96,6 +106,12 @@ function Day({ day, items }: { day: string; items: TodoItem[] }) {
                 item.finished ? 'Finished' : item.overdue && 'Overdue',
               ].filter(Boolean).join(' · ')}
             </span>
+          </li>
+        ))}
+        {targets.map((item) => (
+          <li key={`target:${item.id}`}>
+            Target: {titleOf(item)}
+            <span className="detail">Your target · {dueOf(item)}</span>
           </li>
         ))}
       </ul>
@@ -114,6 +130,8 @@ export const calendar: WidgetType = {
       key: 'weekStart', label: 'Week starts on', default: 'sunday',
       choices: [{ value: 'sunday', label: 'Sunday' }, { value: 'monday', label: 'Monday' }],
     },
+    { key: 'course', label: 'Course', default: 'all', choices: courseChoices },
+    { key: 'finished', label: 'Finished items', default: 'show', choices: [{ value: 'show', label: 'Show' }, { value: 'hide', label: 'Hide' }] },
   ],
   View: Calendar,
 };

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { expect, test } from 'vitest';
 import type { Note } from '../src/personal-store';
-import { click, fill, main, openWidget, personal, savePersonal, until } from './app';
+import { click, fill, main, openWidget, ORIGIN, personal, readCourses, savePersonal, until } from './app';
 
 const note = (id: string, text: string, day = '01'): Note => ({ id, text, updatedAt: `2026-12-${day}T10:00:00.000Z` });
 const area = () => main.querySelector('textarea')!;
@@ -69,4 +69,61 @@ test('shows a change from another page when nothing is being typed', async () =>
   await savePersonal('notes', note('a', 'Other page', '03'));
   new BroadcastChannel('canvas-cache-updated').postMessage(null);
   await until(() => expect(area().value).toBe('Other page'));
+});
+
+const key = (id: string) => `${ORIGIN}|7|${id}`;
+const COURSES = ['Underwater Basketry', 'Applied Daydreaming'];
+const of = (id: string, text: string, course: string | null, day = '01'): Note => ({ ...note(id, text, day), courseKey: course });
+const listed = () => [...main.querySelectorAll('[aria-label="Note"] option')].map((o) => o.textContent);
+const picker = () => main.querySelector<HTMLSelectElement>('[aria-label="Note course"]')!;
+const stored = async () => (await personal()).notes;
+
+test('changing the course keeps unsaved text', async () => {
+  await readCourses(...COURSES);
+  await savePersonal('notes', of('a', 'Old', null));
+  await openWidget('notes');
+  await fill('Note text', 'Old, edited');
+  await fill('Note course', key('2'));
+  expect(area().value).toBe('Old, edited');
+  await until(async () => expect(await stored()).toMatchObject([{ id: 'a', text: 'Old, edited', courseKey: key('2') }]));
+  await fill('Note text', 'Edited again');
+  await until(async () => expect(await stored()).toMatchObject([{ text: 'Edited again', courseKey: key('2') }]));
+});
+test('a course chosen before writing is used, and saves no empty note', async () => {
+  await readCourses(...COURSES);
+  await openWidget('notes');
+  expect(picker().options[0]!.textContent).toBe('No course');
+  await fill('Note course', key('1'));
+  expect(await stored()).toEqual([]);
+  await fill('Note text', 'Reeds');
+  await until(async () => expect(await stored()).toMatchObject([{ text: 'Reeds', courseKey: key('1') }]));
+});
+test('names and groups notes by course, and keeps an unknown course until changed', async () => {
+  await readCourses(...COURSES);
+  await savePersonal('notes', of('a', 'Lost', 'elsewhere', '03'), of('b', 'Weave', key('1'), '02'), of('c', 'Plain', null));
+  await openWidget('notes');
+  expect([...main.querySelectorAll('optgroup')].map((g) => g.label)).toEqual(['No course', 'Underwater Basketry', 'Unknown course']);
+  expect(listed()).toEqual(['Plain', 'Weave · Underwater Basketry', 'Lost · Unknown course']);
+  expect(picker().value).toBe('elsewhere');
+  await fill('Note text', 'Lost, edited');
+  await until(async () => expect((await stored()).find((n) => n.id === 'a')).toMatchObject({ text: 'Lost, edited', courseKey: 'elsewhere' }));
+});
+for (const [filter, shown, course] of [['all', ['Plain', 'Weave · Underwater Basketry'], null], ['none', ['Plain'], null], ['1', ['Weave · Underwater Basketry'], '1'], ['2', ['New note'], '2']] as const) {
+  test(`the ${filter} filter lists its notes and gives new ones its course`, async () => {
+    await readCourses(...COURSES);
+    await savePersonal('notes', of('a', 'Weave', key('1'), '02'), of('b', 'Plain', null));
+    await openWidget('notes', { course: filter });
+    expect([...listed()].sort()).toEqual([...shown].sort());
+    await click('New note');
+    await fill('Note text', 'Fresh');
+    await until(async () => expect((await stored()).find((n) => n.text === 'Fresh')?.courseKey).toBe(course && key(course)));
+  });
+}
+test('a note moved out of the filter stays open', async () => {
+  await readCourses(...COURSES);
+  await savePersonal('notes', of('a', 'Weave', key('1')));
+  await openWidget('notes', { course: '1' });
+  await fill('Note course', key('2'));
+  expect(area().value).toBe('Weave');
+  expect(listed()).toEqual(['Weave · Applied Daydreaming']);
 });

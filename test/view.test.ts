@@ -6,7 +6,7 @@ const status = { submitted: false, state: 'unsubmitted', late: false, missing: f
 const track = { key: 'k', origin: 'https://school.example', userId: '7', readAt: '2026-12-24T10:00:00Z', notSeenSince: null };
 const as = (id: string, dueAt: any, over: object = {}) => ({ ...track, id, courseId: '101', gradingPeriodId: null, title: `A${id}`, dueAt, status, ...over });
 const data = (assignments: any[], syncs: any[] = [], courses: any[] = [{ ...track, id: '101', name: 'Bio', term: null, enrollment: 'current', canOpen: true }]) =>
-  ({ origin: 'https://school.example', userId: '7', courses, assignments, syncs });
+  ({ origin: 'https://school.example', userId: '7', courses, assignments, syncs, changes: [] });
 const titles = (v: any, g: string) => v.groups.find((x: any) => x.name === g)?.items.map((i: any) => i.title);
 
 test('groups by due date, soonest first', () => {

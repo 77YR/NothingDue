@@ -3,7 +3,7 @@ import { expect, test, vi } from 'vitest';
 import { WIDGETS } from '../src/widgets';
 import { assignment, click, fill, main, open, openWidget, personal, readGrades, saved, saveLayout, shown, until } from './app';
 
-const ALL = ['calendar', 'notes', 'todo', 'assignments', 'courses', 'grades'];
+const ALL = ['today', 'changes', 'calendar', 'notes', 'todo', 'assignments', 'courses', 'grades'];
 const place = (type: string, y = 0) => ({ id: type, type, x: 0, y, w: 4, h: 4, settings: {} });
 
 test('first run shows the default widgets and how to start, and saves nothing', async () => {
@@ -17,8 +17,8 @@ test('adds and removes widgets, and saves the result', async () => {
   await click('Remove Courses');
   await click('Remove Notes');
   await click('Add Courses');
-  expect(shown()).toEqual(['calendar', 'todo', 'assignments', 'grades', 'courses']);
-  await until(async () => expect((await saved())?.map((w) => w.type)).toEqual(['calendar', 'todo', 'assignments', 'grades', 'courses']));
+  expect(shown()).toEqual(['today', 'changes', 'calendar', 'todo', 'assignments', 'grades', 'courses']);
+  await until(async () => expect((await saved())?.map((w) => w.type)).toEqual(['today', 'changes', 'calendar', 'todo', 'assignments', 'grades', 'courses']));
 });
 test('changes a size from the widget menu, within its limits', async () => {
   await openWidget('notes');

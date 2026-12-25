@@ -16,16 +16,16 @@ afterEach(() => {
   location.hash = '';
 });
 
-test('has four sections and opens the one in the address', async () => {
+test('has five sections and opens the one in the address', async () => {
   await openAt('widgets');
-  expect([...main.querySelectorAll('nav a')].map((a) => a.textContent)).toEqual(['Personal', 'Appearance', 'Widgets', 'Grades']);
+  expect([...main.querySelectorAll('nav a')].map((a) => a.textContent)).toEqual(['Personal', 'Appearance', 'Courses', 'Widgets', 'Grades']);
   expect(main.querySelector('[aria-current=page]')!.textContent).toBe('Widgets');
   await act(async () => { location.hash = 'appearance'; window.dispatchEvent(new Event('hashchange')); });
   expect(headings()).toEqual(['Appearance']);
 });
 test('opens Personal for an unknown section', async () => {
   await openAt('nothing');
-  expect(headings()).toEqual(['Earlier semesters', 'Canvas data']);
+  expect(headings()).toEqual(['Earlier semesters', 'Backup', 'Canvas data']);
 });
 test('offers five themes, and uses and remembers the chosen one', async () => {
   await openAt('appearance');

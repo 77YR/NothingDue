@@ -1,0 +1,13 @@
+/* The Today widget */
+.today-summary { margin: 0 0 8px; font-weight: 700; }
+.today li > .grow { flex-basis: 8rem; }
+.today li button { min-height: 28px; padding: 2px 8px; }
+.today-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 2px; background: var(--mark); }
+.today-age { margin: 12px 0 0; }
+
+/* Settings > Courses */
+.course-setting { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.course-setting p { margin: 0; }
+.course-setting .field input:not([type='checkbox']), .course-setting .field select { flex: 0 1 60%; }
+.course-setting textarea { display: block; width: 100%; resize: vertical; }
+.swatch { flex: none; width: 16px; height: 16px; margin-left: auto; border-radius: 4px; }

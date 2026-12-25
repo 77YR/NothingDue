@@ -1,4 +1,5 @@
 import { CanvasLink } from './canvas-link';
+import { Refresh } from './refresh';
 import { courseStyle } from '../colors';
 import { relativeDay } from '../dates';
 import { buildView } from '../view';
@@ -25,7 +26,7 @@ function Courses({ data, settings }: WidgetProps) {
           </li>
         ))}
       </ul>
-      <p className="detail">Open a course's Grades page to refresh it.</p>
+      <Refresh data={data} />
     </>
   );
 }

@@ -10,8 +10,10 @@ import { GpaGraph, ScoresGraph } from './grade-graphs';
 import type { WidgetProps, WidgetType } from './types';
 
 function Grades({ data, settings }: WidgetProps) {
-  const { canvas, personal, now } = data;
-  const all = useMemo(() => gradedCourses(canvas, personal, now), [canvas, personal, now]);
+  const { canvas, allCanvas, personal, now } = data;
+  // The GPA counts hidden courses too. The other views leave them out.
+  const counted = settings.view === 'gpa' ? allCanvas : canvas;
+  const all = useMemo(() => gradedCourses(counted, personal, now), [counted, personal, now]);
   if (!canvas) return <p className="detail">No grades read yet.</p>;
   if (settings.view === 'gpa') return <Gpa data={data} courses={all} />;
 
@@ -66,7 +68,7 @@ function CourseList({ assignments }: { assignments: AssignmentRecord[] }) {
   );
 }
 
-function Gpa({ data: { canvas, personal, now }, courses }: { data: WidgetProps['data']; courses: GradedCourse[] }) {
+function Gpa({ data: { allCanvas: canvas, personal, now }, courses }: { data: WidgetProps['data']; courses: GradedCourse[] }) {
   const profile = personal.profile[0];
   const history = useMemo(() => gpaHistory(courses, profile, now), [courses, profile, now]);
   const counted = courses.filter((c) => c.inGpa).map((course) => ({ course, grade: gradeOf(course) })).filter((c) => c.grade.points !== null);

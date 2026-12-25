@@ -31,7 +31,7 @@ export function GradesPage() {
   const [whatIfs, setWhatIfs] = useState<Record<string, WhatIf>>({});
   const [plan, setPlan] = useState(NO_PLAN);
   if (!loaded) return error && <p role="alert">{error}</p>;
-  const courses = gradedCourses(loaded.canvas, loaded.personal, now);
+  const courses = gradedCourses(loaded.allCanvas, loaded.personal, now);
   const course = courses.find((c) => c.id === courseId);
   const profile = loaded.personal.profile[0];
   return (
@@ -53,8 +53,8 @@ export function GradesPage() {
         </p>
       ) : course ? (
         <CoursePage
-          key={course.id} course={course} others={courses.filter((c) => c !== course)} canvas={loaded.canvas!}
-          page={buildView(loaded.canvas!, now).courses.find((c) => c.id === course.id)!}
+          key={course.id} course={course} others={courses.filter((c) => c !== course)} canvas={loaded.allCanvas!}
+          page={buildView(loaded.allCanvas!, now).courses.find((c) => c.id === course.id)!}
           whatIf={whatIfs[course.id] ?? NO_WHAT_IF} setWhatIf={(next) => setWhatIfs({ ...whatIfs, [course.id]: next })} now={now} actions={actions}
         />
       ) : <Overall courses={courses} profile={profile} whatIfs={whatIfs} plan={plan} setPlan={setPlan} now={now} actions={actions} />}

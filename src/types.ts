@@ -107,3 +107,20 @@ export interface SyncRecord {
   lastSuccessAt: string | null;
   lastFailure: ReadFailure | null;
 }
+
+/** Something that was different when a Grades page was read again. Never made for the first read of a course. */
+export interface ChangeRecord {
+  /** `<assignment key>|<at>|<kind>` */
+  key: string;
+  origin: string;
+  userId: string;
+  courseId: string;
+  /** The `key` of the AssignmentRecord. */
+  assignmentKey: string;
+  title: string;
+  at: string;
+  kind: 'new' | 'due' | 'grade';
+  /** The due date or the grade as text, as it was. Null when there was none. Always null for `new`. */
+  before: string | null;
+  after: string | null;
+}

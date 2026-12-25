@@ -20,6 +20,20 @@ export interface Task {
   done: boolean;
   subtasks?: Subtask[];
   createdAt: string;
+  /** The `key` of a Canvas CourseRecord. */
+  courseKey?: string | null;
+  plan?: Plan;
+}
+
+/** How the student means to get a task or a Canvas assignment done. */
+export interface Plan {
+  /** When the student wants to finish it. Never replaces the due date. ISO timestamp. */
+  targetAt?: string | null;
+  /** The student's own guess, in minutes. */
+  estimate?: number | null;
+  notes?: string;
+  /** The local day (YYYY-MM-DD) the student picked it for. */
+  day?: string | null;
 }
 
 /** The student's own state for a Canvas assignment. Says nothing about its status in Canvas. */
@@ -29,12 +43,80 @@ export interface AssignmentMark {
   done: boolean;
   priority: Priority;
   subtasks?: Subtask[];
+  plan?: Plan;
 }
 
 export interface Note {
   id: string;
   text: string;
   updatedAt: string;
+  /** The `key` of a Canvas CourseRecord. */
+  courseKey?: string | null;
+}
+
+/** The student's own settings for a course. See `withCoursePrefs`. */
+export interface CoursePrefs {
+  /** The `key` of the Canvas CourseRecord. */
+  key: string;
+  /** Empty for Canvas's own name. */
+  nickname: string;
+  /** Left out of every list, but still counted in the GPA. */
+  hidden: boolean;
+  /** One of the course colors, or null for the automatic one. */
+  color: number | null;
+  /** Anything worth keeping at hand, such as the instructor, room and office hours. */
+  info: string;
+}
+
+export interface QuickLink {
+  id: string;
+  title: string;
+  /** Always http or https. See `safeUrl`. */
+  url: string;
+  courseKey: string | null;
+  createdAt: string;
+}
+
+/** What a focus session is about. A copy, so that history survives a deleted task. */
+export interface FocusItem {
+  /** A task's id or an assignment's key. */
+  id: string;
+  title: string;
+  courseKey: string | null;
+}
+
+/** The one focus timer. It counts by the clock, so it stays right while no page is open. */
+export interface FocusTimer {
+  id: 'timer';
+  focusMinutes: number;
+  breakMinutes: number;
+  /** Null when nothing is running or paused. */
+  run: {
+    /** Becomes the id of the FocusSession, so that several open pages save it once. */
+    id: string;
+    kind: 'focus' | 'break';
+    item: FocusItem | null;
+    startedAt: string;
+    /** Null while paused. */
+    endsAt: string | null;
+    /** What was left when it was paused. */
+    leftMs: number | null;
+    minutes: number;
+  } | null;
+}
+
+export interface FocusSession {
+  id: string;
+  item: FocusItem | null;
+  startedAt: string;
+  /** Time spent, without pauses. */
+  minutes: number;
+}
+
+/** Changes in Canvas up to this time have been looked at. */
+export interface SeenChanges {
+  id: 'changes';
+  at: string;
 }
 
 /** A place on the grid, in columns and rows. */
@@ -102,19 +184,25 @@ export interface PersonalData {
   layouts: Layout[];
   grading: CourseGrading[];
   profile: Profile[];
+  coursePrefs: CoursePrefs[];
+  links: QuickLink[];
+  timer: FocusTimer[];
+  sessions: FocusSession[];
+  seen: SeenChanges[];
 }
 
 export type PersonalStore = keyof PersonalData;
 
 export const KEY_PATHS: Record<PersonalStore, string> = {
   tasks: 'id', marks: 'key', notes: 'id', layouts: 'id', grading: 'key', profile: 'id',
+  coursePrefs: 'key', links: 'id', timer: 'id', sessions: 'id', seen: 'id',
 };
 const STORES = Object.keys(KEY_PATHS) as PersonalStore[];
 
 export async function openPersonal(factory: IDBFactory = indexedDB): Promise<IDBDatabase> {
-  const request = factory.open('personal', 2);
+  const request = factory.open('personal', 3);
   request.onupgradeneeded = () => {
-    // Version 1 did not have the grading and profile stores.
+    // Each version only added stores.
     const missing = STORES.filter((name) => !request.result.objectStoreNames.contains(name));
     for (const name of missing) request.result.createObjectStore(name, { keyPath: KEY_PATHS[name] });
   };

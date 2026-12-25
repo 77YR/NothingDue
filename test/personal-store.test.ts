@@ -32,10 +32,11 @@ const fill = async () => {
 };
 const everything = {
   tasks: [task], marks: [{ key: KEY, done: true, priority: 'low' }], notes: [note], layouts: [layout], grading: [], profile: [],
+  coursePrefs: [], links: [], timer: [], sessions: [], seen: [],
 };
 
 test('is empty at first', async () => {
-  expect(await loadPersonal(db)).toEqual({ tasks: [], marks: [], notes: [], layouts: [], grading: [], profile: [] });
+  expect(await loadPersonal(db)).toEqual({ tasks: [], marks: [], notes: [], layouts: [], grading: [], profile: [], coursePrefs: [], links: [], timer: [], sessions: [], seen: [] });
 });
 test('keeps records after the database is closed and reopened', async () => {
   await fill();
