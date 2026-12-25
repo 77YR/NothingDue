@@ -57,8 +57,8 @@ test('refuses files that are not backups it can read', () => {
   const good = makeBackup(full, new Date(AT));
   expect(reason('not json')).toContain('could not be read');
   expect(reason(good.slice(0, good.length / 2))).toContain('cut off');
-  expect(reason('[1]')).toContain('not a Canvas Done Better backup');
-  expect(reason(JSON.stringify({ app: 'other', format: 1 }))).toContain('not a Canvas Done Better backup');
+  expect(reason('[1]')).toContain('not a Nothing Due backup');
+  expect(reason(JSON.stringify({ app: 'other', format: 1 }))).toContain('not a Nothing Due backup');
   expect(reason(file({ format: 2 }))).toContain('newer version');
   expect(reason(file({ format: '1' }))).toContain('which format');
   expect(reason(' '.repeat(MAX_BYTES + 1))).toContain('20 MB');
@@ -139,7 +139,7 @@ test('saves a dated file and releases its address', async () => {
   await click('Save a backup file');
   expect(revoke).not.toHaveBeenCalled(); // The download may still be reading it.
   (timeout.mock.calls.find(([, ms]) => ms === 60_000)![0] as () => void)();
-  expect(name).toMatch(/^canvas-done-better-backup-\d{4}-\d{2}-\d{2}\.json$/);
+  expect(name).toMatch(/^nothing-due-backup-\d{4}-\d{2}-\d{2}\.json$/);
   expect(create).toHaveBeenCalledOnce();
   expect(revoke).toHaveBeenCalledWith('blob:backup');
 });

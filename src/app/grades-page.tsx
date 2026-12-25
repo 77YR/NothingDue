@@ -42,7 +42,6 @@ export function GradesPage() {
           <option value="">Overall GPA</option>
           {courses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
-        <a className="button" href="newtab.html">Workspace</a>
         <a className="button" href="settings.html">Settings</a>
       </header>
       {error && <p role="alert">{error}</p>}

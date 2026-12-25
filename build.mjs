@@ -16,9 +16,9 @@ const { version } = JSON.parse(await readFile('package.json', 'utf8'));
 
 const common = {
   manifest_version: 3,
-  name: 'Canvas Done Better',
+  name: 'Nothing Due',
   version,
-  description: 'Saves the Canvas Courses and Grades pages you open, on this device only, and shows them in a workspace.',
+  description: 'Your deadlines, grades and tasks in one place. Saves the Canvas pages you open, on this device only.',
   // Keeps the browser from evicting saved notes and tasks when the disk is nearly full.
   permissions: ['unlimitedStorage'],
   action: { default_title: 'Open your workspace' },
@@ -42,6 +42,7 @@ const targets = {
       host_permissions: [`${site}/*`],
       browser_specific_settings: {
         gecko: {
+          // The app's first name. A new ID would be a new add-on without the saved data.
           id: 'canvas-done-better@local',
           strict_min_version: '140.0',
           data_collection_permissions: { required: ['none'] },

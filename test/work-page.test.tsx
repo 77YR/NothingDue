@@ -11,7 +11,6 @@ test('works with no Canvas data at all', async () => {
   await openWork();
   expect(main.querySelector('h1')!.textContent).toBe('Work');
   expect([...main.querySelectorAll('h2')].map((h) => h.textContent)).toEqual(['Focus timer', 'Tasks', 'Notes', 'Quick links', 'Focus history']);
-  expect(main.querySelector('a[href="newtab.html"]')!.textContent).toBe('Back to workspace');
   expect(main.textContent).toContain('Nothing read from Canvas yet');
   expect(main.querySelector('[role=alert]')).toBeNull();
   await fill('New task', 'Lab report');

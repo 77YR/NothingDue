@@ -1,6 +1,8 @@
 CANVAS_URL=https://utdallas.instructure.com/
 
-# Canvas Done Better
+# Nothing Due
+
+Your deadlines, grades and tasks in one place.
 
 A browser extension for Chrome and Firefox-based browsers. It saves the Canvas pages you open and shows
 them in a workspace of widgets you arrange yourself, including offline. The widgets are Today,
@@ -27,6 +29,7 @@ your workspace. In Chrome, use the puzzle icon to pin the button. Your New Tab p
 
 ## Arrange the workspace
 
+- **Banner:** the name at the top of every page leads back to the workspace.
 - **Move:** drag a widget by its title bar.
 - **Resize:** drag its right edge, bottom edge or bottom right corner, or use the width and height buttons in its ⋮ menu.
 - **Keyboard:** focus the dots beside the title. Arrow keys move the widget, Shift and arrow keys resize it.
@@ -57,7 +60,7 @@ Mozilla signs the extension without listing it publicly. The upload contains the
 1. For an update, first raise `version` in `package.json`. Commit, then run `npm run package:firefox` and
    `npm run package:source`. Both files are saved in `release`.
 2. Sign in at <https://addons.mozilla.org/developers/addon/submit/distribution> with your own Mozilla account, choose
-   "On your own", and upload `canvas-done-better-<version>.zip`.
+   "On your own", and upload `nothing-due-<version>.zip`.
 3. When asked about source code, answer yes and upload `source-<version>.zip`, because the build bundles files.
 4. When Mozilla's email arrives, open the version in the Developer Hub and save its `.xpi` file.
 5. Remove the temporary add-on, then in `about:addons` use the gear menu, "Install Add-on From File", and pick the `.xpi`.

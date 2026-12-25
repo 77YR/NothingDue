@@ -31,7 +31,6 @@ export function Settings() {
     <div className="settings">
       <header>
         <h1>Settings</h1>
-        <a className="button" href="newtab.html">Back to workspace</a>
       </header>
       <nav aria-label="Settings">
         {SECTIONS.map(([id, name]) => <a key={id} href={`#${id}`} aria-current={id === current ? 'page' : undefined}>{name}</a>)}

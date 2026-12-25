@@ -32,7 +32,6 @@ export function WorkPage() {
     <div className="work">
       <header>
         <h1>Work</h1>
-        <a className="button" href="newtab.html">Back to workspace</a>
       </header>
       {error && <p role="alert">{error}</p>}
       {!loaded.canvas && (

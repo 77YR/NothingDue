@@ -31,7 +31,7 @@ function save(personal: PersonalData) {
   // Not added to the page, so the workspace's link handling leaves it alone.
   const link = document.createElement('a');
   link.href = url;
-  link.download = `canvas-done-better-backup-${localDay(now)}.json`;
+  link.download = `nothing-due-backup-${localDay(now)}.json`;
   link.click();
   // Later, because a browser may still be reading it for the download.
   setTimeout(() => URL.revokeObjectURL(url), 60_000);

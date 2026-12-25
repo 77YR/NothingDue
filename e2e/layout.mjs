@@ -344,6 +344,17 @@ try {
     await page.waitForSelector('.react-grid-item');
     await settled();
   });
+  await step('the banner on every page leads to the workspace', async () => {
+    for (const name of ['settings', 'grades', 'work', 'newtab']) {
+      await page.goto(`http://localhost:${PORT}/${name}.html`);
+      await page.waitForSelector('main h1');
+      assert.equal(await page.$eval('.banner', (e) => e.innerText.trim()), 'Nothing Due');
+      await page.click('.banner a');
+      await page.waitForSelector('.react-grid-item');
+      assert.ok(page.url().endsWith('/newtab.html'));
+    }
+    await settled();
+  });
   await step('a narrow window has its own arrangement', async () => {
     await width(760);
     const narrow = await settled();

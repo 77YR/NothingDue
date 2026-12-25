@@ -8,6 +8,7 @@ import { safeUrl } from './urls';
  * The student's own records as a file, and back. A file is untrusted: every record is built again from the fields
  * known here, so nothing else in it can get into the database.
  */
+/** The app's first name. It stays, so that backups work in both directions between versions. */
 const APP = 'canvas-done-better';
 const FORMAT = 1;
 export const MAX_BYTES = 20 * 1024 * 1024;
@@ -149,9 +150,9 @@ export function readBackup(file: string): BackupRead {
   } catch {
     return refuse('This file could not be read. It may be cut off, damaged or not a backup.');
   }
-  if (!isObj(parsed) || parsed.app !== APP) return refuse('This file is not a Canvas Done Better backup.');
+  if (!isObj(parsed) || parsed.app !== APP) return refuse('This file is not a Nothing Due backup.');
   if (typeof parsed.format === 'number' && parsed.format > FORMAT) {
-    return refuse('This backup was made by a newer version of Canvas Done Better. Update the extension, then load it again.');
+    return refuse('This backup was made by a newer version of Nothing Due. Update the extension, then load it again.');
   }
   if (parsed.format !== FORMAT) return refuse('This backup does not say which format it has, so it cannot be loaded.');
 
