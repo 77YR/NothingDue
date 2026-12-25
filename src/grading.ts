@@ -47,7 +47,7 @@ export interface GradedCourse {
 }
 
 /** Names match across courses whatever their capitals and spacing. */
-const same = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
+export const same = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
 
 export const emptySetup = (key: string): CourseGrading => ({ key, weights: [], cutoffs: null, credits: null, inGpa: null });
 
@@ -123,6 +123,11 @@ function total(groups: Map<string, Item[]>, rules: Rule[], byRule: Map<string, n
     const items = [...groups.values()].flat();
     return items.some((i) => i.possible > 0) ? ratio(items) * 100 : null;
   }
+  return weightedPercent(rules, byRule);
+}
+
+/** The course percent from an average for each kind of work, by rule name. Kinds without an average are left out. */
+export function weightedPercent(rules: Rule[], byRule: Map<string, number>): number | null {
   const counted = rules.filter((r) => r.weight && byRule.has(r.name));
   const weight = counted.reduce((sum, r) => sum + r.weight!, 0);
   if (weight === 0) return null;
@@ -132,7 +137,7 @@ function total(groups: Map<string, Item[]>, rules: Rule[], byRule: Map<string, n
 
 export const isWeighted = (rules: Rule[]) => rules.some((r) => r.weight !== null);
 
-function letterFor(percent: number, cutoffs: Cutoff[]): Cutoff | null {
+export function letterFor(percent: number, cutoffs: Cutoff[]): Cutoff | null {
   const rounded = Math.round(percent * 100) / 100;
   return cutoffs.filter((c) => c.from !== null && rounded >= c.from).sort((a, b) => b.from! - a.from!)[0] ?? null;
 }
@@ -167,17 +172,26 @@ export function gpa(grades: { points: number | null; credits: number }[], profil
  */
 export function gpaHistory(courses: GradedCourse[], profile: Profile | undefined, now: Date): { at: number; gpa: number }[] {
   const counted = courses.filter((c) => c.inGpa);
+  return byDueDay(counted.flatMap((c) => c.assignments), now, (upTo) => {
+    const grades = counted.map((c) => ({ credits: c.credits, points: gradeOf(c, upTo(c.assignments)).points }));
+    return grades.some((g) => g.points !== null) ? gpa(grades, profile) : null;
+  }).map(({ at, value }) => ({ at, gpa: value }));
+}
+
+/** One course's percent after each day graded work was due, like `gpaHistory`. */
+export const courseHistory = (course: GradedCourse, now: Date) =>
+  byDueDay(course.assignments, now, (upTo) => gradeOf(course, upTo(course.assignments)).percent);
+
+function byDueDay(
+  all: AssignmentRecord[], now: Date, valueOf: (upTo: (list: AssignmentRecord[]) => AssignmentRecord[]) => number | null,
+): { at: number; value: number }[] {
   const dayOf = (a: AssignmentRecord) => (a.dueAt && Date.parse(a.dueAt) <= now.getTime() ? localDay(new Date(a.dueAt)) : null);
   const today = localDay(now);
-  const days = new Set(counted.flatMap((c) => c.assignments.filter((a) => a.grade?.score != null).map(dayOf)));
-  const points = [...days].filter((d) => d !== null && d < today).sort().map((day) => ({ day: day!, all: false }));
-  return [...points, { day: today, all: true }].flatMap(({ day, all }) => {
-    const grades = counted.map((c) => ({
-      credits: c.credits,
-      points: gradeOf(c, all ? c.assignments : c.assignments.filter((a) => (dayOf(a) ?? '9') <= day)).points,
-    }));
-    const value = grades.some((g) => g.points !== null) ? gpa(grades, profile) : null;
-    return value === null ? [] : [{ at: new Date(`${day}T12:00`).getTime(), gpa: value }];
+  const days = new Set(all.filter((a) => a.grade?.score != null).map(dayOf));
+  const past = [...days].filter((d) => d !== null && d < today).sort() as string[];
+  return [...past, null].flatMap((day) => {
+    const value = valueOf((list) => (day === null ? list : list.filter((a) => (dayOf(a) ?? '9') <= day)));
+    return value === null ? [] : [{ at: new Date(`${day ?? today}T12:00`).getTime(), value }];
   });
 }
 

@@ -57,7 +57,7 @@ for (const [target, { engine, manifest }] of Object.entries(targets)) {
   await rm(out, { recursive: true, force: true });
   await mkdir(out, { recursive: true });
   await build({
-    entryPoints: ['src/content.ts', 'src/background.ts', 'src/newtab.tsx', 'src/settings.tsx'],
+    entryPoints: ['src/content.ts', 'src/background.ts', 'src/newtab.tsx', 'src/grades.tsx', 'src/settings.tsx'],
     bundle: true,
     outdir: out,
     loader: { '.woff2': 'file' },
@@ -66,7 +66,7 @@ for (const [target, { engine, manifest }] of Object.entries(targets)) {
     jsx: 'automatic',
     define: { 'process.env.NODE_ENV': '"production"', CANVAS_ORIGIN: JSON.stringify(url.origin), BROWSER: JSON.stringify(target) },
   });
-  for (const page of ['newtab.html', 'settings.html']) await cp(`src/${page}`, `${out}/${page}`);
+  for (const page of ['newtab.html', 'grades.html', 'settings.html']) await cp(`src/${page}`, `${out}/${page}`);
   for (const font of ['@fontsource/lato', '@fontsource-variable/newsreader', '@fontsource-variable/spline-sans-mono']) {
     await cp(`node_modules/${font}/LICENSE`, `${out}/fonts/LICENSE-${font.split('/')[1]}.txt`);
   }

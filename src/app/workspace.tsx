@@ -53,6 +53,7 @@ export function App() {
             label="Reset to default layout" confirm="Click again to reset" onConfirm={() => change(defaultLayout())}
           />
         </Popover>
+        <a id="grades" className="button" href="grades.html">Grades</a>
         <a id="settings" className="button" href="settings.html">Settings</a>
       </header>
       {error && <p role="alert">{error}</p>}

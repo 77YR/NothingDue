@@ -120,6 +120,19 @@ details.group > label { display: block; }
 .number-field::placeholder { color: var(--muted); opacity: 1; }
 [aria-invalid='true'] { border-color: var(--danger); outline-color: var(--danger); }
 
+/* The Grades page */
+.grades { max-width: 880px; margin: 0 auto; }
+.grades .course-choice { flex: 1 1 240px; max-width: 420px; min-width: 0; }
+.grades .hero + .hero { padding-top: 8px; border-top: 1px solid var(--line); }
+.part { margin: 28px 0 12px; }
+.scroll { max-height: 440px; overflow: auto; }
+.scroll th { position: sticky; top: 0; z-index: 1; background: var(--surface); }
+.wide .numbers td:first-child { min-width: 130px; }
+.wide { overflow-x: auto; }
+.numbers select { max-width: 220px; }
+.numbers .impossible { color: var(--muted); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
 /* Grades */
 .estimate { margin-right: 8px; font-weight: 700; }
 .hero { margin: 0; color: var(--muted); }
@@ -139,7 +152,7 @@ details.group > label { display: block; }
 .group { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-bottom: 20px; padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
 .group p { margin: 0; }
 .group > button { justify-self: start; }
-.group > .button { justify-self: start; }
+.group > .button, .group > .segments { justify-self: start; }
 .stepper { display: inline-flex; align-items: center; gap: 4px; }
 .stepper button { width: 32px; padding: 0; }
 .stepper output { min-width: 28px; text-align: center; font-family: var(--mono); }

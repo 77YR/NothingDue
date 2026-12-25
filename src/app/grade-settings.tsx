@@ -3,7 +3,7 @@ import {
   copySetup, DEFAULT_CREDITS, gradeOf, isWeighted, rulesFor, STANDARD_CUTOFFS, weightProblem, type GradedCourse, type Rule,
 } from '../grading';
 import type { CourseGrading, WeightRule } from '../personal-store';
-import { estimateText } from '../widgets/grades';
+import { estimateText } from '../grade-text';
 import type { Actions } from '../widgets/types';
 import { NumberField } from './number-field';
 
@@ -28,7 +28,8 @@ export function GradeSettings({ courses, courseId, actions }: { courses: GradedC
   );
 }
 
-function CourseSetup({ course, others, actions }: { course: GradedCourse; others: GradedCourse[]; actions: Actions }) {
+/** The weights, cutoffs and credits of one course. Also at the bottom of its page in Grades. */
+export function CourseSetup({ course, others, actions }: { course: GradedCourse; others: GradedCourse[]; actions: Actions }) {
   const { setup, rules } = course;
   const save = (change: Partial<CourseGrading>) => actions.put('grading', { ...setup, ...change });
   const setRule = (rule: Rule, change: Partial<WeightRule>) => {

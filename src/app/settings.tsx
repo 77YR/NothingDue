@@ -1,13 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { gradedCourses } from '../grading';
-import type { Layout, Profile } from '../personal-store';
+import type { Layout } from '../personal-store';
 import { WIDGETS } from '../widgets';
 import { ConfirmButton } from '../widgets/confirm-button';
 import { useWorkspaceData, type Workspace } from './data';
+import { EarlierSemesters } from './earlier-semesters';
 import { GradeSettings } from './grade-settings';
 import { arrange, cleanLayout, colsFor, MAIN, nudge, removeWidget, setSetting, withArrangement } from './layout';
-import { NumberField } from './number-field';
 import { THEMES, useTheme } from './theme';
+import { useHash } from './use-hash';
 import { WidgetFields } from './widget-fields';
 
 const SECTIONS = [['personal', 'Personal'], ['appearance', 'Appearance'], ['widgets', 'Widgets'], ['grades', 'Grades']] as const;
@@ -59,22 +60,9 @@ export function Settings() {
 type SectionProps = Workspace & { loaded: NonNullable<Workspace['loaded']> };
 
 function Personal({ loaded, actions, clearCanvas }: SectionProps) {
-  const profile: Profile = loaded.personal.profile[0] ?? { id: 'me', priorGpa: null, priorCredits: null };
-  const save = (change: Partial<Profile>) => actions.put('profile', { ...profile, ...change });
   return (
     <>
-      <section className="group">
-        <h2>Earlier semesters</h2>
-        <p className="detail">Used for the cumulative GPA in the Grades widget. Fill in both, from your transcript.</p>
-        <div className="field">
-          GPA so far
-          <NumberField label="GPA so far" max={10} value={profile.priorGpa} onChange={(priorGpa) => save({ priorGpa })} />
-        </div>
-        <div className="field">
-          Credit hours so far
-          <NumberField label="Credit hours so far" max={1000} value={profile.priorCredits} onChange={(priorCredits) => save({ priorCredits })} />
-        </div>
-      </section>
+      <EarlierSemesters profile={loaded.personal.profile[0]} actions={actions} />
       <section className="group">
         <h2>Canvas data</h2>
         {loaded.canvas ? (
@@ -109,15 +97,4 @@ function Widgets({ loaded, actions, now }: SectionProps & { now: Date }) {
       </section>
     );
   });
-}
-
-/** What follows # in the address: the open section, and for Grades the course. */
-function useHash(): string {
-  const [hash, setHash] = useState(() => location.hash.slice(1));
-  useEffect(() => {
-    const onChange = () => { setHash(location.hash.slice(1)); window.scrollTo?.(0, 0); };
-    window.addEventListener('hashchange', onChange);
-    return () => window.removeEventListener('hashchange', onChange);
-  }, []);
-  return hash;
 }

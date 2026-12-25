@@ -50,6 +50,7 @@ try {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   const shot = async (name) => {
+    if (process.env.SCREENSHOTS) await page.evaluate(() => document.fonts.ready.then(() => null));
     if (process.env.SCREENSHOTS) await page.screenshot({ path: join(process.env.SCREENSHOTS, `${firefox ? 'zen' : 'chrome'}-${name}.png`) });
   };
   const step = async (name, run) => { await run(); console.log(`✓ ${name}`); };
@@ -258,6 +259,51 @@ try {
     await tab.close();
     await page.bringToFront();
     await page.evaluate(() => scrollTo(0, 0));
+  });
+  await step('the Grades page: GPA, course pages, what-if and weights', async () => {
+    await page.click('#grades');
+    await page.waitForSelector('.grades .chart');
+    await fits('Grades');
+    await shot('gradespage-overall');
+    await page.select('[aria-label^="Try a grade in Linear"]', 'A');
+    await page.waitForFunction(() => document.body.innerText.includes('what-if GPA'));
+    await page.type('[aria-label="Target GPA"]', '3.5');
+    await page.$eval('[aria-label="Target GPA"]', (e) => e.scrollIntoView({ block: 'center' }));
+    await pause(150);
+    await shot('gradespage-overall-need');
+    await page.select('[aria-label=Page]', '1');
+    await page.waitForSelector('[aria-label="What if: Midterm 1"]');
+    await pause(200);
+    await shot('gradespage-course');
+    await page.type('[aria-label="What if: Midterm 1"]', '100');
+    await page.waitForFunction(() => document.body.innerText.includes('what-if grade, now'));
+    for (const [i, name] of ['whatif', 'need', 'calculator', 'weights'].entries()) {
+      await page.evaluate((n) => document.querySelectorAll('.grades h2')[n + 1].scrollIntoView(), i);
+      await pause(150);
+      await shot(`gradespage-${name}`);
+    }
+    await page.click('[aria-label="Homework weight"]');
+    await page.keyboard.type('50');
+    await page.evaluate(() => document.querySelector('a[href="settings.html"]').click());
+    await page.waitForSelector('nav a[href="#grades"]');
+    await page.click('nav a[href="#grades"]');
+    await page.waitForSelector('select');
+    await page.select('select', '1');
+    await page.waitForFunction(() => document.querySelector('[aria-label="Homework weight"]')?.value === '50');
+    await page.goto(`http://localhost:${PORT}/grades.html`);
+    await page.waitForSelector('.grades .chart');
+    assert.ok(!(await inPage('what-if GPA')), 'a what-if was kept after leaving');
+    await width(420);
+    for (const id of ['', '1', '2']) {
+      await page.select('[aria-label=Page]', id);
+      await pause(250);
+      await fits(`Grades page ${id}`);
+      await shot(`gradespage-420-${id || 'overall'}`);
+    }
+    await width(1280);
+    await page.evaluate(() => document.querySelector('a[href="newtab.html"]').click());
+    await page.waitForSelector('.react-grid-item');
+    await settled();
   });
   await step('a narrow window has its own arrangement', async () => {
     await width(760);

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { expect, test } from 'vitest';
 import type { Grade } from '../src/types';
-import { gradeText } from '../src/widgets/grades';
+import { gradeText } from '../src/grade-text';
 import { assignment, main, openWidget, readCourses, readGrades } from './app';
 
 const grade = (over: Partial<Grade> = {}): Grade => ({ score: null, pointsPossible: 10, hidden: false, text: null, ...over });

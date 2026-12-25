@@ -2,25 +2,12 @@ import { useMemo } from 'react';
 import { CanvasLink } from './canvas-link';
 import { courseStyle } from '../colors';
 import { dateText } from '../dates';
-import { gpa, gpaHistory, gradedCourses, gradeOf, type CourseGrade, type GradedCourse } from '../grading';
-import type { AssignmentRecord, Grade } from '../types';
+import { gpa, gpaHistory, gradedCourses, gradeOf, type GradedCourse } from '../grading';
+import { estimateText, gradeText, number } from '../grade-text';
+import type { AssignmentRecord } from '../types';
 import { buildView, courseChoices } from '../view';
-import { LineChart, type Point } from './line-chart';
+import { GpaGraph, ScoresGraph } from './grade-graphs';
 import type { WidgetProps, WidgetType } from './types';
-
-const number = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 });
-const percentText = (n: number) => `${number(n)}%`;
-
-export function gradeText({ score, pointsPossible, hidden, text }: Grade): string | null {
-  if (hidden) return 'Not posted yet';
-  if (score === null) return text;
-  const points = pointsPossible === null ? number(score) : `${number(score)} / ${number(pointsPossible)}`;
-  const percent = pointsPossible ? percentText((score / pointsPossible) * 100) : null;
-  return [text ? `${text} (${points})` : points, percent].filter(Boolean).join(' · ');
-}
-
-export const estimateText = ({ percent, letter }: CourseGrade) =>
-  percent === null ? 'No estimate yet' : [percentText(percent), letter].filter(Boolean).join(' · ');
 
 function Grades({ data, settings }: WidgetProps) {
   const { canvas, personal, now } = data;
@@ -45,7 +32,7 @@ function Grades({ data, settings }: WidgetProps) {
             {grade.percent !== null && <span className="estimate">Estimate <span className="mono">{estimateText(grade)}</span></span>}
             <span className="detail">{freshness}</span>
             {!graded ? <p className="detail">{unread ? "Open this course's Grades page to read its scores." : 'Nothing graded yet.'}</p>
-              : settings.view === 'graph' ? <CourseGraph course={course} />
+              : settings.view === 'graph' ? <ScoresGraph course={course} height={130} />
               : <CourseList assignments={own} />}
           </section>
         );
@@ -79,28 +66,6 @@ function CourseList({ assignments }: { assignments: AssignmentRecord[] }) {
   );
 }
 
-function CourseGraph({ course }: { course: GradedCourse }) {
-  const scored = course.assignments.filter((a) => a.grade && !a.grade.hidden && a.grade.score !== null && a.grade.pointsPossible);
-  const points = scored.filter((a) => a.dueAt).sort((a, b) => a.dueAt!.localeCompare(b.dueAt!)).map((a): Point => ({
-    at: Date.parse(a.dueAt!), value: (a.grade!.score! / a.grade!.pointsPossible!) * 100, label: a.title,
-  }));
-  const left = course.assignments.filter((a) => a.grade && gradeText(a.grade)).length - points.length;
-  const lowest = Math.min(...points.map((p) => p.value));
-  const low = lowest >= 60 ? 50 : Math.min(0, Math.floor(lowest / 10) * 10);
-  const high = Math.max(100, Math.ceil(Math.max(...points.map((p) => p.value)) / 10) * 10);
-  return (
-    <>
-      {points.length > 0 && (
-        <LineChart
-          points={points} range={[low, high]} ticks={[low, (low + 100) / 2, 100]} height={130}
-          name={`Scores in ${course.name} by due date`} format={percentText}
-        />
-      )}
-      {left > 0 && <p className="detail">{left} not on the graph, because {left === 1 ? 'it has' : 'they have'} no due date or percent.</p>}
-    </>
-  );
-}
-
 function Gpa({ data: { canvas, personal, now }, courses }: { data: WidgetProps['data']; courses: GradedCourse[] }) {
   const profile = personal.profile[0];
   const history = useMemo(() => gpaHistory(courses, profile, now), [courses, profile, now]);
@@ -109,17 +74,11 @@ function Gpa({ data: { canvas, personal, now }, courses }: { data: WidgetProps['
   if (!current) return <p className="detail">Nothing graded yet, so there is no GPA to show.</p>;
   const term = gpa(counted.map(({ course, grade }) => ({ points: grade.points, credits: course.credits })), undefined);
   const hasPrior = profile?.priorGpa != null && !!profile.priorCredits;
-  const top = Math.max(4, ...history.map((p) => p.gpa));
-  const low = Math.max(0, Math.min(3, Math.floor(Math.min(...history.map((p) => p.gpa)))));
   return (
     <>
       <p className="hero"><b>{current.gpa.toFixed(2)}</b> {hasPrior ? 'cumulative GPA, estimated' : 'GPA for these courses, estimated'}</p>
       {hasPrior && term !== null && <p className="detail">{term.toFixed(2)} for the courses below</p>}
-      <LineChart
-        points={history.map((p, i) => ({ at: p.at, value: p.gpa, label: i === history.length - 1 ? 'GPA now' : 'GPA' }))}
-        range={[low, top]} ticks={Array.from({ length: Math.floor(top) - low + 1 }, (_, i) => low + i)} height={170}
-        name="Cumulative GPA over time" format={(v) => v.toFixed(2)}
-      />
+      <GpaGraph history={history} height={170} />
       <table className="numbers">
         <thead><tr><th>Course</th><th>Estimate</th><th>Points</th><th>Credits</th></tr></thead>
         <tbody>

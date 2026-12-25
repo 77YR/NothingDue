@@ -32,7 +32,10 @@ your workspace. In Chrome, use the puzzle icon to pin the button. Your New Tab p
 - **Keyboard:** focus the dots beside the title. Arrow keys move the widget, Shift and arrow keys resize it.
 - **Add or reset:** "Add widgets". To remove a widget, use its ⋮ menu. "Settings" opens a page with
   four sections: Personal (earlier semesters, "Clear Canvas data"), Appearance, Widgets and Grades.
-- **Grades:** the ⋮ menu switches between List, Graph and GPA. "Weights" opens Settings, Grades, where you set each course's
+- **Grades page:** the "Grades" button. It starts on your overall GPA, and the drop-down has a page for each course. Each page has a
+  graph, a calculator, what-if scores and "What do I need?". A course page ends with that course's weights and cutoffs, the same
+  ones as in Settings. What-if scores last while the page is open and are never saved.
+- **Grades widget:** the ⋮ menu switches between List, Graph and GPA. "Weights" opens Settings, Grades, where you set each course's
   weights, dropped scores, letter cutoffs and credit hours, and copy them to other courses. Weights that Canvas shows are filled in.
   Course grades and the GPA are estimates from graded work. The GPA graph goes by due dates, because Canvas does not say when
   work was graded.
