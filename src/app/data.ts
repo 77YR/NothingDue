@@ -86,11 +86,20 @@ export function useWorkspaceData(): Workspace {
         channel?.postMessage(null);
       }).then(load);
     };
+    // Leaving the page drops changes that are still being saved, so a link followed right after a change waits for them.
+    const onClick = (e: MouseEvent) => {
+      const anchor = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>('a[href]') : null;
+      if (unsaved === 0 || !anchor || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      if (anchor.target || anchor.getAttribute('href')!.startsWith('#')) return;
+      e.preventDefault();
+      void queue.then(() => location.assign(anchor.href));
+    };
     const connect = () => {
       channel = new BroadcastChannel(UPDATED_CHANNEL);
       channel.addEventListener('message', () => void load());
       void load();
-      return () => { channel?.close(); channel = null; };
+      document.addEventListener('click', onClick);
+      return () => { document.removeEventListener('click', onClick); channel?.close(); channel = null; };
     };
     return { actions, clearCanvas, connect };
   }, []);

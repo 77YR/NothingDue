@@ -234,8 +234,13 @@ try {
     await page.click('nav a[href="#widgets"]');
     await page.waitForSelector('[data-settings=grades]');
     await press('[data-settings=grades]', 'List');
-    await page.select('[data-settings=grades] select', '4');
-    await page.click('a[href="newtab.html"]');
+    // Leaves in the same instant as the change, before it can have been saved.
+    await page.evaluate(() => {
+      const select = document.querySelector('[data-settings=grades] select');
+      select.value = '4';
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      setTimeout(() => document.querySelector('a[href="newtab.html"]').click());
+    });
     await page.waitForSelector('.react-grid-item');
     await settled();
     const text = await page.$eval('[data-widget=grades] .widget-body', (e) => e.innerText);
