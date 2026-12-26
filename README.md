@@ -71,3 +71,8 @@ Wide windows have 12 columns, windows under about 1000 pixels have 6, and very n
 - Exact due dates come from undocumented data inside the page. Canvas can change it at any time.
 - Scores were checked against one real course. Course totals are not read, because that course hides them.
 - Canvas mobile, observer and teacher views are not supported.
+
+## Where it came from
+
+Nothing Due is the successor to [LMS Task Manager](https://github.com/77YR/lms-task-manager), an Android app I built to track coursework.
+That app needed Canvas API access I could not get, so this one reads the Canvas pages you are already signed in to.
